@@ -1,0 +1,4 @@
+# Keep every text file normalised to LF in the repository, so the project does not depend on
+# the platform or on core.autocrlf settings. Java compiles either way; this just avoids
+# spurious line-ending changes in diffs and in the submitted archive.
+* text=auto eol=lf

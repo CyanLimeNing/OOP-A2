@@ -32,9 +32,6 @@ public abstract class ParkPerson {
     /** Largest age accepted for any person. */
     public static final int MAX_AGE = 120;
 
-    /** Width of the left-hand label column used by {@link #detailLine(String, Object)}. */
-    private static final int DETAIL_LABEL_WIDTH = 20;
-
     /** Numeric-only identifier of the person, for example {@code "2001"}. */
     private final String id;
 
@@ -125,33 +122,22 @@ public abstract class ParkPerson {
         description = description + getRoleSpecificDetails();
         // The detail lines each end with a line separator; drop the final one so printing the
         // object with println does not leave an empty line behind.
-        return trimTrailingLineSeparator(description);
-    }
-
-    /**
-     * Removes one trailing platform line separator from a text, if it has one.
-     *
-     * @param text the text to trim, must not be null
-     * @return the text without a trailing line separator
-     */
-    private static String trimTrailingLineSeparator(String text) {
-        String separator = System.lineSeparator();
-        if (text.endsWith(separator)) {
-            return text.substring(0, text.length() - separator.length());
-        }
-        return text;
+        return ParkText.trimTrailingLineSeparator(description);
     }
 
     /**
      * Builds one alignment-consistent detail line used by {@link #toString()} and by the
      * concrete classes.
      *
+     * <p>The layout itself lives in {@link ParkText}, so every printable class of the model
+     * aligns its detail lines the same way.</p>
+     *
      * @param label the left-hand label of the line
      * @param value the value of the line, may be null (printed as {@code "null"})
      * @return the formatted line, indented and terminated with the platform line separator
      */
     protected final String detailLine(String label, Object value) {
-        return String.format("  %-" + DETAIL_LABEL_WIDTH + "s: %s%n", label, value);
+        return ParkText.detailLine(label, value);
     }
 
     /**

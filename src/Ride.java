@@ -40,11 +40,8 @@ public final class Ride extends Attraction implements Inspectable {
     /** How long one ride lasts, in seconds. */
     private final int durationSeconds;
 
-    /** Whether the ride is currently closed because an inspection is underway. */
-    private boolean closedForInspection;
-
-    /** The most recent inspection record, or {@code null} before the first inspection. */
-    private InspectionResult lastInspectionResult;
+    /** The inspection lifecycle state of this ride: closed flag and latest result. */
+    private final InspectionState inspectionState = new InspectionState();
 
     /**
      * Convenience constructor for a ride with the default height requirement and duration.
@@ -115,9 +112,9 @@ public final class Ride extends Attraction implements Inspectable {
         String details = detailLine("Minimum height", minimumHeightCm + " cm");
         details = details + detailLine("Ride duration", durationSeconds + " seconds");
         details = details + detailLine("Inspection state",
-                closedForInspection ? "CLOSED for inspection" : "open");
-        details = details + detailLine("Last inspection", lastInspectionResult == null
-                ? "never inspected" : lastInspectionResult.getShortSummary());
+                isClosedForInspection() ? "CLOSED for inspection" : "open");
+        details = details + detailLine("Last inspection", getLastInspectionResult() == null
+                ? "never inspected" : getLastInspectionResult().getShortSummary());
         return details;
     }
 
@@ -161,7 +158,7 @@ public final class Ride extends Attraction implements Inspectable {
      */
     @Override
     public boolean isClosedForInspection() {
-        return closedForInspection;
+        return inspectionState.isClosed();
     }
 
     /**
@@ -171,14 +168,7 @@ public final class Ride extends Attraction implements Inspectable {
      */
     @Override
     public void beginInspection(String inspectorName) {
-        if (closedForInspection) {
-            System.out.println("[inspection] " + getLabel() + " is already closed for an "
-                    + "inspection; the existing inspection continues.");
-            return;
-        }
-        closedForInspection = true;
-        System.out.println("[inspection] " + getLabel() + " is CLOSED while "
-                + inspectorName + " inspects it; it cannot dispatch visitors.");
+        inspectionState.begin(getLabel(), inspectorName);
     }
 
     /**
@@ -189,13 +179,7 @@ public final class Ride extends Attraction implements Inspectable {
      */
     @Override
     public void completeInspection(InspectionResult result) {
-        if (result == null) {
-            throw new IllegalArgumentException("An inspection result is required.");
-        }
-        lastInspectionResult = result;
-        closedForInspection = false;
-        System.out.println("[inspection] " + getLabel() + " recorded the inspection result and "
-                + "is REOPENED.");
+        inspectionState.complete(getLabel(), result);
     }
 
     /**
@@ -205,7 +189,7 @@ public final class Ride extends Attraction implements Inspectable {
      */
     @Override
     public InspectionResult getLastInspectionResult() {
-        return lastInspectionResult;
+        return inspectionState.getLastResult();
     }
 
     /**
@@ -215,9 +199,6 @@ public final class Ride extends Attraction implements Inspectable {
      */
     @Override
     public String reportStatus() {
-        String state = closedForInspection ? "CLOSED for inspection" : "OPEN";
-        String inspection = lastInspectionResult == null
-                ? "none" : lastInspectionResult.getShortSummary();
-        return getLabel() + " status: " + state + " | last inspection: " + inspection;
+        return inspectionState.reportStatus(getLabel());
     }
 }

@@ -44,9 +44,6 @@ import java.util.Queue;
  */
 public abstract class Attraction {
 
-    /** Width of the left-hand label column used by detail lines. */
-    private static final int DETAIL_LABEL_WIDTH = 20;
-
     /** Smallest accepted number of visitors served per cycle. */
     public static final int MIN_VISITORS_PER_CYCLE = 1;
 
@@ -522,23 +519,22 @@ public abstract class Attraction {
         description = description + getAttractionSpecificDetails();
         // The detail lines each end with a line separator; drop the final one so printing the
         // attraction with println does not leave an empty line behind.
-        String separator = System.lineSeparator();
-        if (description.endsWith(separator)) {
-            description = description.substring(0, description.length() - separator.length());
-        }
-        return description;
+        return ParkText.trimTrailingLineSeparator(description);
     }
 
     /**
      * Builds one alignment-consistent detail line used by {@link #toString()} and by the
      * concrete attractions.
      *
+     * <p>The layout itself lives in {@link ParkText}, so every printable class of the model
+     * aligns its detail lines the same way.</p>
+     *
      * @param label the left-hand label of the line
      * @param value the value of the line, may be null
      * @return the formatted line, indented and terminated with the platform line separator
      */
     protected final String detailLine(String label, Object value) {
-        return String.format("  %-" + DETAIL_LABEL_WIDTH + "s: %s%n", label, value);
+        return ParkText.detailLine(label, value);
     }
 
     /**

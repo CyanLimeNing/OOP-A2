@@ -25,9 +25,6 @@ public final class Toilet implements Inspectable {
     /** Cubic count used when a caller does not supply one. */
     private static final int DEFAULT_CUBICLES = 4;
 
-    /** Width of the left-hand label column used by detail lines. */
-    private static final int DETAIL_LABEL_WIDTH = 20;
-
     /** Numeric-only identifier of this toilet. */
     private final String id;
 
@@ -37,11 +34,8 @@ public final class Toilet implements Inspectable {
     /** Number of cubicles this toilet has. */
     private final int cubicles;
 
-    /** Whether the toilet is currently closed because an inspection is underway. */
-    private boolean closedForInspection;
-
-    /** The most recent inspection record, or {@code null} before the first inspection. */
-    private InspectionResult lastInspectionResult;
+    /** The inspection lifecycle state of this toilet: closed flag and latest result. */
+    private final InspectionState inspectionState = new InspectionState();
 
     /**
      * Convenience constructor for a toilet with the default number of cubicles.
@@ -113,7 +107,7 @@ public final class Toilet implements Inspectable {
      */
     @Override
     public boolean isClosedForInspection() {
-        return closedForInspection;
+        return inspectionState.isClosed();
     }
 
     /**
@@ -123,14 +117,7 @@ public final class Toilet implements Inspectable {
      */
     @Override
     public void beginInspection(String inspectorName) {
-        if (closedForInspection) {
-            System.out.println("[inspection] " + getInspectionLabel() + " is already closed for "
-                    + "an inspection; the existing inspection continues.");
-            return;
-        }
-        closedForInspection = true;
-        System.out.println("[inspection] " + getInspectionLabel() + " is CLOSED while "
-                + inspectorName + " inspects it.");
+        inspectionState.begin(getInspectionLabel(), inspectorName);
     }
 
     /**
@@ -141,13 +128,7 @@ public final class Toilet implements Inspectable {
      */
     @Override
     public void completeInspection(InspectionResult result) {
-        if (result == null) {
-            throw new IllegalArgumentException("An inspection result is required.");
-        }
-        lastInspectionResult = result;
-        closedForInspection = false;
-        System.out.println("[inspection] " + getInspectionLabel() + " recorded the inspection "
-                + "result and is REOPENED.");
+        inspectionState.complete(getInspectionLabel(), result);
     }
 
     /**
@@ -157,7 +138,7 @@ public final class Toilet implements Inspectable {
      */
     @Override
     public InspectionResult getLastInspectionResult() {
-        return lastInspectionResult;
+        return inspectionState.getLastResult();
     }
 
     /**
@@ -167,10 +148,7 @@ public final class Toilet implements Inspectable {
      */
     @Override
     public String reportStatus() {
-        String state = closedForInspection ? "CLOSED for inspection" : "OPEN";
-        String inspection = lastInspectionResult == null
-                ? "none" : lastInspectionResult.getShortSummary();
-        return getInspectionLabel() + " status: " + state + " | last inspection: " + inspection;
+        return inspectionState.reportStatus(getInspectionLabel());
     }
 
     /**
@@ -182,27 +160,13 @@ public final class Toilet implements Inspectable {
     public String toString() {
         String description = "[Toilet] " + location + " (ID " + id + ")"
                 + System.lineSeparator();
-        description = description + detailLine("Cubicles", Integer.valueOf(cubicles));
-        description = description + detailLine("Inspection state",
-                closedForInspection ? "CLOSED for inspection" : "open");
-        description = description + detailLine("Last inspection", lastInspectionResult == null
-                ? "never inspected" : lastInspectionResult.getShortSummary());
+        description = description + ParkText.detailLine("Cubicles", Integer.valueOf(cubicles));
+        description = description + ParkText.detailLine("Inspection state",
+                isClosedForInspection() ? "CLOSED for inspection" : "open");
+        description = description + ParkText.detailLine("Last inspection",
+                getLastInspectionResult() == null
+                        ? "never inspected" : getLastInspectionResult().getShortSummary());
         // Drop the final line separator so println does not add an empty line after the object.
-        String separator = System.lineSeparator();
-        if (description.endsWith(separator)) {
-            description = description.substring(0, description.length() - separator.length());
-        }
-        return description;
-    }
-
-    /**
-     * Builds one alignment-consistent detail line used by {@link #toString()}.
-     *
-     * @param label the left-hand label of the line
-     * @param value the value of the line, may be null
-     * @return the formatted line, indented and terminated with the platform line separator
-     */
-    private String detailLine(String label, Object value) {
-        return String.format("  %-" + DETAIL_LABEL_WIDTH + "s: %s%n", label, value);
+        return ParkText.trimTrailingLineSeparator(description);
     }
 }

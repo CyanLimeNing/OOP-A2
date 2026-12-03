@@ -134,7 +134,7 @@ The implementation stays strictly inside the concepts covered by the unit, becau
 | Deliverable | Status | Notes |
 | --- | --- | --- |
 | Java source code (this project) | Done | Fifteen source files in `src`, default package, standard library only; compiles and runs as described above. |
-| GitHub repository | To be populated by the student | <https://github.com/CyanLimeNing/OOP-A2>. The source in this folder is ready to be committed; the student commits and pushes it separately, with a clear message on each commit as the brief requires. |
+| GitHub repository | Complete | <https://github.com/CyanLimeNing/OOP-A2> (public). The project is committed and pushed; the history shows the work in five incremental commits, one per area of the system plus the documentation. |
 | WakaTime report/screenshot | Pending | Recorded separately by the student as `A2-ShuhangZhang-WakaTime.png` and attached to the submission; it is not part of this source folder. |
 | Narration video (maximum 5 minutes) | Pending | Recorded separately by the student, covering the four OOP pillars, the collections and the key design decisions, and submitted as a shareable link; no video link is given here. |
 | Submission archive (`A2-ShuhangZhang.zip`) | Not versioned | Produced at the end of the assessment; `.gitignore` already excludes it, so it is intentionally not part of the repository. |

@@ -74,6 +74,8 @@ method logs what it did. `AssignmentTwo` is only the scripted simulation that dr
 
 `ParkValidation` is a small utility class holding the validation rules that unrelated classes
 share (numeric identifier, mandatory text, numeric range), so a rule is written once.
+`ParkText` renders the shared console layout for every printable class, and `InspectionState`
+holds the inspection lifecycle that `Ride` and `Toilet` compose rather than duplicate.
 
 ---
 
@@ -179,7 +181,10 @@ kept as a commented-out compile error in the demonstration).
 **Decision: `InspectionResult` is a small immutable value object.** The inspected object keeps
 its latest result (`getLastInspectionResult`), and the staff member keeps every record it
 produced (`getInspectionsCarriedOut`). Both sides of an inspection can therefore report it, and
-a record cannot be edited after the fact.
+a record cannot be edited after the fact. The closed flag, the latest result and the logging of
+the two transitions live in a small composed helper, `InspectionState`: a ride already extends
+`Attraction` and a toilet is unrelated to it, so the two cannot share a superclass and
+composition is what keeps their inspection lifecycle identical.
 
 ### Part 3 - The waiting line
 

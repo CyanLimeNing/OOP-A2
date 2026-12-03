@@ -71,6 +71,8 @@ All sources live in `src` in the default package; there are no sub-packages and 
 | `RestoreReport.java` | Final class (immutable value) | The outcome of a restore: success/failure, message, restored counts and skipped-line count, created through `success`/`failure` factories and printed as an aligned report. |
 | `AttractionRunTask.java` | Final class | The `Runnable` handed to each attraction's thread: runs cycles, adds served visitors to the park-wide total through `Park.recordServedVisitors`, and pauses between cycles. |
 | `ParkValidation.java` | Final class (utility) | Shared static validation helpers: mandatory text, numeric-only identifier and inclusive integer range. |
+| `ParkText.java` | Final class (utility) | The shared console layout: aligned `label : value` detail lines and trailing line-separator trimming, used by every printable class. |
+| `InspectionState.java` | Final class (helper) | The shared inspection lifecycle (closed flag, latest result, its logging and status line) composed by `Ride` and `Toilet`, so the two unrelated inspectable types cannot drift apart. |
 
 ## What each part of the assignment does and where it lives
 
@@ -93,6 +95,7 @@ All sources live in `src` in the default package; there are no sub-packages and 
 | The park's attractions | Abstract `Attraction` extended by final `Ride` and `Show` | The waiting line, history, operator and cycle machinery live in one place, while `new Attraction(...)` cannot compile. |
 | Inspectable things | Interface `Inspectable`, implemented by `Ride` and `Toilet` but not by `Show` | Unrelated classes can honour the same contract; a show has no technical component to inspect, and a toilet shares no ancestor with a ride. |
 | Inspection steps | `beginInspection` closes the object, `completeInspection` records the result and reopens it; `performInspection` wraps both | The closed period is a real state the demonstration can display, and one `Staff` method inspects both a ride and a toilet. |
+| Inspection lifecycle | Shared `InspectionState` composed by `Ride` and `Toilet` | A ride already extends `Attraction` and a toilet is unrelated to it, so the closed flag, the latest result and their logging are composed instead of copied; the two inspectable types cannot drift apart. |
 | Waiting line | `Queue<Visitor>` backed by `LinkedList` | Add-at-tail and remove-at-head are constant-time, the line is unbounded, and `poll()` returning `null` supports the "empty line" failure case. |
 | Visit history | `List<Visitor>` backed by `ArrayList` | Service order is preserved, the list grows without a limit, and the same visitor may legitimately be recorded once per visit. |
 | Ordering by age | `Visitor implements Comparable<Visitor>` | The natural order belongs in the class itself, so `Collections.sort(list)` needs no comparator. |
@@ -133,7 +136,7 @@ The implementation stays strictly inside the concepts covered by the unit, becau
 
 | Deliverable | Status | Notes |
 | --- | --- | --- |
-| Java source code (this project) | Done | Fifteen source files in `src`, default package, standard library only; compiles and runs as described above. |
+| Java source code (this project) | Done | Seventeen source files in `src`, default package, standard library only; compiles and runs as described above. |
 | GitHub repository | Complete | <https://github.com/CyanLimeNing/OOP-A2> (public). The project is committed and pushed; the history shows the work in a series of incremental commits organised by area of the system, with the documentation and the final status update last. |
 | WakaTime report/screenshot | Pending | Recorded separately by the student as `A2-ShuhangZhang-WakaTime.png` and attached to the submission; it is not part of this source folder. |
 | Narration video (maximum 5 minutes) | Pending | Recorded separately by the student, covering the four OOP pillars, the collections and the key design decisions, and submitted as a shareable link; no video link is given here. |

@@ -1,0 +1,17 @@
+# Compiled Java bytecode and the build output directory
+*.class
+out/
+
+# Backup files written at runtime by the Part 7 demonstration
+park_backup*.txt
+
+# Submission archive (produced at the end, not versioned)
+A2-ShuhangZhang.zip
+
+# IDE metadata
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project

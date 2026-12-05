@@ -35,33 +35,39 @@ method logs what it did. `AssignmentTwo` is only the scripted simulation that dr
               |                                |
           Staff (final)                     Visitor (final, Comparable<Visitor>)
           + jobTitle                        + ticketType
-          + yearsOfService                  + compareTo(): age, then id
+          + yearsOfService                  + heightCm
+          + department                      + compareTo(): age, then id
+          + certificationLevel
           + inspectionsCarriedOut : List<InspectionResult>
           + performInspection(Inspectable)
           + beginInspection / completeInspection
 
   Inspectable (interface)  <..  Ride        (Ride extends Attraction)
                            <..  Toilet      (no common ancestor with Attraction)
-                           + getInspectionId()/getInspectionLabel()
+                           + getInspectionLabel()
                            + isClosedForInspection()
                            + beginInspection(String)
                            + completeInspection(InspectionResult)
                            + getLastInspectionResult()/reportStatus()
 
                         Attraction (abstract)
-                        + id, name : String
+                        + id, name, zone : String
                         + waitingLine   : Queue<Visitor>    (LinkedList)
                         + serviceHistory: List<Visitor>     (ArrayList)
                         + operator      : Staff  (0..1)
                         + visitorsPerCycle, cyclesCompleted : int
                         + runCycle() final  (template method)
-                        + refusalReason()   abstract
+                        + refusalReason()          abstract
+                        + admissionRefusal()       overridable hook
                               |
                      +--------+--------+
                      |                 |
                 Ride (final,       Show (final,
                 implements          not Inspectable)
                 Inspectable)
+                + minimumHeightCm, durationSeconds   + stageName, durationMinutes
+                + manufacturer, topSpeedKph          + genre, performerCount
+                + thrillLevel
 
   Park (final) --1..*--> Attraction                       Map<String, Attraction>
                                                         (LinkedHashMap)
@@ -91,9 +97,22 @@ holds the inspection lifecycle that `Ride` and `Toilet` compose rather than dupl
 * The base class is `abstract` because a person who is neither staff nor a visitor has no role
   in the park. `new ParkPerson(...)` must not compile, and it does not. The demonstration keeps
   a commented-out attempt to make this visible.
-* Each concrete type adds one role-specific attribute: `Staff` a job title and years of
-  service, `Visitor` a ticket type. This satisfies "at least some additional information
-  appropriate to its role".
+* Each concrete type adds role-specific detail rather than a single attribute: `Staff` records
+  a job title, a department, a safety certification level and years of service; `Visitor`
+  records a ticket type and a height. This satisfies "at least some additional information
+  appropriate to its role" with information a real park actually keeps.
+
+**Decision: realistic attributes are validated and used, not just stored.**
+
+* A visitor's height is the input to the ride minimum-height rule: the ride compares it before
+  a guest may join the line, so the value changes behaviour instead of only decorating the
+  printout.
+* A staff member's department and certification level are printed with the person and saved by
+  Part 7. The certification field is deliberately kept even though the demonstration only
+  displays it: a real roster rule ("only a level 3 or higher inspector may close a ride") would
+  read it without any change to the class.
+* Every new value is validated in the constructor (`ParkValidation.requireRange`), so an
+  impossible height, certification level or ticket type can never exist.
 
 **Decision: immutable objects - private final fields, validation in the constructor, getters
 only, no setters.**
@@ -128,18 +147,34 @@ plus the identifier.**
   when two guests share an age.
 
 **Decision: several constructors.** `Visitor(id, name, age)` and `Staff(id, name, age)` supply
-sensible defaults (Day Pass, Park Attendant / 0 years), while the full constructors expose every
-attribute. Callers that do not care about an attribute do not have to repeat it.
+sensible defaults (Day Pass and a typical adult height; Park Attendant, zero years, Operations
+and basic certification), while the full constructors expose every attribute. `Ride`, `Show` and
+`Toilet` follow the same pattern: a short convenience constructor, a medium one with the
+physical/facility details, and the full one including the park zone and production data.
+Callers that do not care about an attribute do not have to repeat it.
 
 ### Part 2 - Attractions, facilities and the inspection contract
 
 **Decision: abstract `Attraction` owns everything rides and shows share; `Ride` and `Show`
 are final subclasses.**
 
-Shared state and behaviour are written once in `Attraction`: identifier, name, waiting queue,
-service history, operator, batch size, cycle counter, and the whole queue/history/cycle
-machinery. Nothing is duplicated in `Ride` or `Show`; the subclasses only add their specific
-data (ride height/duration, show stage/duration) and their specific cycle rule.
+Shared state and behaviour are written once in `Attraction`: identifier, name, themed park
+zone, waiting queue, service history, operator, batch size, cycle counter, and the whole
+queue/history/cycle machinery. Nothing is duplicated in `Ride` or `Show`; the subclasses only
+add their physical or production details (a ride's height limit, duration, manufacturer, top
+speed and thrill level; a show's stage, duration, genre and performer count) and their specific
+cycle rule. A `Toilet` is a separate facility with its own location, cubicle count,
+accessibility and baby-changing flags.
+
+**Decision: eligibility is a hook on `Attraction`, overridden by `Ride`.**
+
+Before a visitor joins the waiting line, `addVisitorToWaitingLine` asks
+`admissionRefusal(Visitor)`. The base implementation admits everybody, which is right for a
+show; `Ride` overrides it to compare the guest's height with its minimum height and to explain
+the refusal. The visitor is then not added to the line, exactly like a park measuring a guest
+at the entrance and turning them away before they queue. Keeping the check as an overridable
+hook means the queue code is still written once, and a future attraction with a different
+eligibility rule (for example a weight or age limit) only adds one method.
 
 **Decision: the cycle is a template method.**
 
@@ -199,6 +234,9 @@ composition is what keeps their inspection lifecycle identical.
   all; `PriorityQueue` orders by priority, not arrival, so it would break FIFO.
 * Every operation logs, including failures: a failed `poll` on an empty line returns `null` and
   reports "the waiting line is empty" instead of throwing.
+* Eligibility is checked before the visitor is added (see the admission hook above), but it is
+  not a capacity limit: once a visitor is eligible, the line still has no maximum size and still
+  serves the earliest arrival first.
 
 ### Part 4 - The service history
 
@@ -281,10 +319,12 @@ require for failures.
   single sequential read possible.
 * `#` lines are comments and are skipped, so the file documents its own format.
 * Line format (documented in `ParkStorage`):
-  `ATTRACTION,RIDE|SHOW,id,name,visitorsPerCycle,cycles,extra1,extra2` (ride: minimum height,
-  duration; show: stage name, duration), `OPERATOR,attractionId,staffId,staffName,age,jobTitle,
-  yearsOfService` (only when an operator is assigned), and `QUEUE`/`HISTORY,attractionId,
-  visitorId,name,age,ticketType`.
+  `ATTRACTION,RIDE|SHOW,id,name,visitorsPerCycle,cycles,zone,kindSpecificFields`. A ride stores
+  its minimum height, duration, manufacturer, top speed and thrill level; a show stores its
+  stage name, duration, genre and performer count. `OPERATOR,attractionId,staffId,staffName,
+  age,jobTitle,yearsOfService,department,certificationLevel` is written only when an operator
+  is assigned. `QUEUE`/`HISTORY,attractionId,visitorId,name,age,ticketType,heightCm` keep the
+  waiting and served visitors, including the height that the ride admission rule needs.
 * Known limitation, deliberately documented: a comma or a line break inside a name or label is
   not supported. The save side refuses such a park up front (it reports why and returns
   `false`) rather than writing a "successful" backup that could not be read back. If such a
@@ -298,7 +338,9 @@ require for failures.
   in the report.
 * Malformed line: each line is parsed inside its own `try`/`catch`; a bad line is reported with
   its file line number, counted, and skipped, and reading continues with the next line. This is
-  why a file with five broken lines still restores all valid attractions.
+  why a file with six broken lines still restores all valid attractions. A restored queue line
+  is also checked against the attraction's admission rule, so a saved guest who could no longer
+  ride is reported and skipped rather than silently put back into the line.
 * Readers and writers are closed in `finally` blocks on every path, and a close failure is
   logged rather than thrown (the data has already been saved or restored by then).
 * `RestoreReport` carries the outcome and the counts, so the caller can print one clear
@@ -352,8 +394,8 @@ used: they are outside the concepts covered by the unit. The same correctness is
 
 * `ParkPerson` -> `Staff`, `Visitor`: shared id/name/age, shared validation, shared
   `toString` template, shared identity rule.
-* `Attraction` -> `Ride`, `Show`: shared queue, history, operator, batch size, cycle counter
-  and cycle algorithm.
+* `Attraction` -> `Ride`, `Show`: shared queue, history, operator, park zone, batch size, cycle
+  counter and cycle algorithm.
 * `ParkValidation` is reused by unrelated classes (composition of utility behaviour rather than
   inheritance).
 
@@ -362,6 +404,9 @@ used: they are outside the concepts covered by the unit. The same correctness is
 * `Attraction.runCycle()` is one algorithm whose behaviour changes per subclass because
   `refusalReason()` is dispatched to the concrete type: a ride refuses an empty line, a show
   performs to it.
+* `Attraction.admissionRefusal(...)` is an overridable hook: the base class admits everybody,
+  while `Ride` overrides it with the minimum-height rule, so one shared queue method follows the
+  real eligibility rule of each attraction kind.
 * `Staff.performInspection(Inspectable)` accepts an interface, so the same call inspects a
   `Ride` and a `Toilet` (shown as a loop over `Inspectable[]`).
 * `ParkPerson.toString()` is final and calls the abstract `getPersonType()` /
@@ -409,11 +454,12 @@ lookup, and a set enforces uniqueness.
 | No operator | refuse: no operator | refuse: no operator |
 | Closed for inspection | refuse: closed for inspection | n/a - a show is never inspected |
 | Waiting line empty | refuse: nobody waiting | run anyway: empty house counts as a cycle |
+| Guest below the minimum height | refuse when they try to join the line (never enters the queue) | no height restriction, so the guest is admitted |
 | Runnable | take up to `visitorsPerCycle` from the front, record them, `cyclesCompleted++` | same, possibly taking nobody |
 
-The rule table is exactly the pair of `refusalReason()` implementations, and the rest of the
-cycle is one shared method. That is why the design "answers" the Part 5 design-consideration
-questions in code rather than in prose.
+The rule table is the pair of `refusalReason()` implementations plus the admission hook, and the
+rest of the cycle is one shared method. That is why the design "answers" the Part 5
+design-consideration questions in code rather than in prose.
 
 ---
 
@@ -422,11 +468,11 @@ questions in code rather than in prose.
 ```text
 # PROG2004 Assessment 2 - theme park backup (Part 7).
 # ... format documentation ...
-ATTRACTION,RIDE,101,Rainbow Chaser,4,12,120,90
-ATTRACTION,SHOW,201,Starlight Parade,30,3,Main Stage,25
-OPERATOR,101,9001,David Okafor,31,Ride Operator,6
-QUEUE,101,2003,Priya Nair,19,Family Pass
-HISTORY,101,2001,Alice Chen,27,Day Pass
+ATTRACTION,RIDE,101,Rainbow Chaser,4,12,Adventure Zone,120,90,Vekoma Rides,72,4
+ATTRACTION,SHOW,201,Starlight Parade,30,3,Main Street,Main Stage,25,Parade,24
+OPERATOR,101,9001,David Okafor,31,Ride Operator,6,Rides,3
+QUEUE,101,2003,Priya Nair,19,Family Pass,160
+HISTORY,101,2001,Alice Chen,27,Annual Pass,168
 ```
 
 * Grouped by record type; the order is part of the format because a sequential reader must see
@@ -451,8 +497,8 @@ third-party libraries, tests frameworks, GUI toolkits and JDBC.
 Where an excluded feature would have been convenient, the covered equivalent is used instead:
 anonymous `Comparator` instead of a lambda, `Thread` + `join` instead of an executor,
 explicit `finally` close instead of try-with-resources, `static final` constants and ints
-instead of enums, `Character.isDigit` instead of a regular expression, plain string
-concatenation instead of `StringBuilder`.
+instead of enums, a direct `'0'`-`'9'` character check instead of a regular expression, plain
+string concatenation instead of `StringBuilder`.
 
 `instanceof` is used in a few places where the file format or the verification genuinely needs
 the concrete kind (`ParkStorage` when writing a ride or a show, and the Part 7 verification
@@ -473,15 +519,18 @@ printing or inspection logic.
 * **An attraction is not internally synchronized.** Part 8 gives each attraction to exactly one
   thread, so sharing is safe; only the park-wide counter is shared, and that is synchronized.
   Making the attraction itself thread-safe would add locking for no current benefit.
-* **Ride height is stored but not enforced.** A `Ride` records its minimum height (and the
-  backup preserves it), but `Visitor` does not store a height, so no check is possible yet.
-  Adding `heightCm` to `Visitor` and a check in `Ride.runCycle` would be the natural next
-  step; parking and first-aid stations would be added simply by implementing `Inspectable`.
+* **The minimum-height rule is enforced before queuing, not during the ride.** A guest who is
+  too short is turned away when they try to join the line, which is how a park actually works.
+  The natural extension is more guest attributes (a weight or age limit) and accessible ride
+  vehicles; parking and first-aid stations would be added simply by implementing
+  `Inspectable`. The same extension point (`admissionRefusal`) would carry a future rule without
+  changing the queue.
 * **The demo is long on purpose.** The console is the only window into the system, so the
   scripted simulation exercises successful and failing paths of every part: invalid person
-  data, duplicate attraction ids, an empty waiting line, a ride refused when empty, closed, or
-  unoperated, a show refused when unoperated, an empty-house performance, a missing backup and
-  a corrupted backup.
+  data (identifier, age, height, staff age and certification), a guest below a ride's minimum
+  height, duplicate attraction ids, an empty waiting line, a ride refused when empty, closed, or
+  unoperated, a show refused when unoperated, an empty-house performance, a missing backup and a
+  corrupted backup.
 
 ---
 

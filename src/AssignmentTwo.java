@@ -180,12 +180,13 @@ public final class AssignmentTwo {
 
         // ---- Visitors -----------------------------------------------------------------
         // The three-argument constructor is used for two visitors on purpose: it shows the
-        // convenience constructor that supplies the default "Day Pass" ticket.
-        Visitor alice = new Visitor("2001", "Alice Chen", 27);
-        Visitor marcus = new Visitor("2002", "Marcus Lee", 34, "Annual Pass");
-        Visitor priya = new Visitor("2003", "Priya Nair", 19, "Family Pass");
-        Visitor noah = new Visitor("2004", "Noah Williams", 42);
-        Visitor sofia = new Visitor("2005", "Sofia Rossi", 12, "Child Pass");
+        // convenience constructor that supplies the default "Day Pass" ticket and a typical
+        // adult height.
+        Visitor alice = new Visitor("2001", "Alice Chen", 27, "Annual Pass", 168);
+        Visitor marcus = new Visitor("2002", "Marcus Lee", 34, "Annual Pass", 181);
+        Visitor priya = new Visitor("2003", "Priya Nair", 19, "Family Pass", 160);
+        Visitor noah = new Visitor("2004", "Noah Williams", 42, "Day Pass", 175);
+        Visitor sofia = new Visitor("2005", "Sofia Rossi", 12, "Child Pass", 138);
 
         List<Visitor> visitors = new ArrayList<Visitor>();
         visitors.add(alice);
@@ -203,10 +204,10 @@ public final class AssignmentTwo {
         }
 
         // ---- Staff --------------------------------------------------------------------
-        Staff david = new Staff("1001", "David Okafor", 31, "Ride Operator", 6);
-        Staff emily = new Staff("1002", "Emily Tran", 45, "Safety Inspector", 18);
-        // The three-argument constructor supplies sensible defaults for the two unknown
-        // attributes: a generic job title and zero years of service.
+        Staff david = new Staff("1001", "David Okafor", 31, "Ride Operator", 6, "Rides", 3);
+        Staff emily = new Staff("1002", "Emily Tran", 45, "Safety Inspector", 18, "Safety", 5);
+        // The three-argument constructor supplies sensible defaults for all five extra
+        // attributes: a generic job title, zero years, Operations and basic certification.
         Staff liam = new Staff("1003", "Liam Brown", 22);
 
         List<Staff> staffMembers = new ArrayList<Staff>();
@@ -245,20 +246,21 @@ public final class AssignmentTwo {
         printSubSection("D. Recognising the same person from a different object");
         // A second object describing Alice. The park will meet the same person again and
         // again (for example when a backup is restored), so identity must be by ID.
-        Visitor aliceAtGate = new Visitor("2001", "Alice Chen", 27, "Annual Pass");
+        Visitor aliceAtGate = new Visitor("2001", "Alice Chen", 27, "Annual Pass", 168);
         System.out.println("alice.equals(aliceAtGate)                  => " + alice.equals(aliceAtGate)
                 + "   (same ID = the same person)");
         System.out.println("alice.hashCode() == aliceAtGate.hashCode() => "
                 + (alice.hashCode() == aliceAtGate.hashCode()) + "   (equals and hashCode agree)");
         // A staff member is a different kind of person, even with the same numeric ID.
-        Staff aliceAsStaff = new Staff("2001", "Alice Chen", 27, "Ticketing Officer", 1);
+        Staff aliceAsStaff = new Staff("2001", "Alice Chen", 27, "Ticketing Officer", 1,
+                "Guest Services", 1);
         System.out.println("alice.equals(aliceAsStaff)                 => " + alice.equals(aliceAsStaff)
                 + " (same number, but a different kind of person)");
 
         // ---- Encapsulation and validation ---------------------------------------------
         printSubSection("E. External code can read the data but cannot put an object into an invalid state");
         System.out.println("The fields of ParkPerson, Staff and Visitor are private and final, and there is no setter:");
-        System.out.println("every object is validated once, in its constructor. Three attempts to break that rule:");
+        System.out.println("every object is validated once, in its constructor. Five attempts to break that rule:");
         try {
             // A visitor ID must consist of digits only.
             Visitor invalidId = new Visitor("V-2006", "Broken ID", 20);
@@ -274,9 +276,24 @@ public final class AssignmentTwo {
             System.out.println("[rejected] " + error.getMessage());
         }
         try {
+            // A height outside the plausible range must not be stored either.
+            Visitor invalidHeight = new Visitor("2007", "Too Small", 20, "Day Pass", 40);
+            System.out.println("Unexpected success: " + invalidHeight);
+        } catch (IllegalArgumentException error) {
+            System.out.println("[rejected] " + error.getMessage());
+        }
+        try {
             // Staff must be old enough to work, which is a stricter rule than for a visitor.
             Staff tooYoung = new Staff("1004", "Too Young", 12);
             System.out.println("Unexpected success: " + tooYoung);
+        } catch (IllegalArgumentException error) {
+            System.out.println("[rejected] " + error.getMessage());
+        }
+        try {
+            // A certification level outside 1-5 must not be stored.
+            Staff invalidCertification = new Staff("1005", "Untrained", 25, "Ride Operator", 1,
+                    "Operations", 9);
+            System.out.println("Unexpected success: " + invalidCertification);
         } catch (IllegalArgumentException error) {
             System.out.println("[rejected] " + error.getMessage());
         }
@@ -296,13 +313,21 @@ public final class AssignmentTwo {
         printPartHeader(2, "MODELLING THE ATTRACTIONS AND THEIR CAPABILITIES",
                 "Abstract Attraction + Ride/Show; one Inspectable contract shared by a ride and a toilet; operator assignment and removal.");
 
-        Staff operator = new Staff("1001", "David Okafor", 31, "Ride Operator", 6);
-        Staff inspector = new Staff("1002", "Emily Tran", 45, "Safety Inspector", 18);
-        Ride ride = new Ride("101", "Rainbow Chaser", 4, 122, 95);
-        Show show = new Show("102", "Starlight Parade", 30, "Main Stage", 25);
-        Toilet toilet = new Toilet("501", "Main Plaza Restroom", 6);
+        Staff operator = new Staff("1001", "David Okafor", 31, "Ride Operator", 6, "Rides", 3);
+        Staff inspector = new Staff("1002", "Emily Tran", 45, "Safety Inspector", 18, "Safety", 5);
+        // A ride stores its zone, height limit, duration, manufacturer, top speed and thrill
+        // level; a show stores its zone, stage, duration, genre and cast size.
+        Ride ride = new Ride("101", "Rainbow Chaser", 4, "Adventure Zone", 122, 95,
+                "Vekoma Rides", 72, 4);
+        Show show = new Show("102", "Starlight Parade", 30, "Main Street", "Main Stage", 25,
+                "Parade", 24);
+        Toilet toilet = new Toilet("501", "Main Plaza Restroom", 6, true, true);
 
         System.out.println("Created one Ride (ID 101), one Show (ID 102) and one Toilet (ID 501).");
+        System.out.println("The operator works in the " + operator.getDepartment()
+                + " department and holds certification level "
+                + operator.getCertificationLevel() + " of " + Staff.MAX_CERTIFICATION_LEVEL
+                + ".");
         // Two things the design deliberately makes impossible:
         //   Attraction generic = new Attraction("103", "Generic Attraction", 5);
         //       => would not compile: Attraction is abstract, so a "generic attraction"
@@ -389,11 +414,12 @@ public final class AssignmentTwo {
         printPartHeader(3, "THE WAITING LINE",
                 "A Queue<Visitor> backed by LinkedList gives strict FIFO with no size limit; every add, take and failure is logged.");
 
-        Ride ride = new Ride("201", "Sky Swing", 2);
-        Visitor alice = new Visitor("2101", "Alice Chen", 27);
-        Visitor marcus = new Visitor("2102", "Marcus Lee", 34, "Annual Pass");
-        Visitor priya = new Visitor("2103", "Priya Nair", 19, "Family Pass");
-        Visitor noah = new Visitor("2104", "Noah Williams", 42);
+        Ride ride = new Ride("201", "Sky Swing", 2, "Adventure Zone", 120, 70,
+                "Intamin", 85, 4);
+        Visitor alice = new Visitor("2101", "Alice Chen", 27, "Annual Pass", 168);
+        Visitor marcus = new Visitor("2102", "Marcus Lee", 34, "Annual Pass", 181);
+        Visitor priya = new Visitor("2103", "Priya Nair", 19, "Family Pass", 160);
+        Visitor noah = new Visitor("2104", "Noah Williams", 42, "Day Pass", 175);
 
         List<Visitor> arrivals = new ArrayList<Visitor>();
         arrivals.add(alice);
@@ -419,7 +445,8 @@ public final class AssignmentTwo {
 
         printSubSection("E. Failure case: taking a visitor from an empty line");
         // A second, empty ride makes the failure obvious without disturbing the line above.
-        Ride emptyRide = new Ride("202", "Quiet Carousel", 2);
+        Ride emptyRide = new Ride("202", "Quiet Carousel", 2, "Fantasy Land", 110, 60,
+                "Mack Rides", 50, 2);
         emptyRide.removeNextVisitor();
         System.out.println("The failure is reported and returns null instead of throwing, so the caller can carry on.");
     }
@@ -436,14 +463,15 @@ public final class AssignmentTwo {
         printPartHeader(4, "THE VISIT HISTORY",
                 "ArrayList records every visit (repeats included); contains() uses Visitor equality; displayed in service order, by age and by name + ticket.");
 
-        Show show = new Show("302", "Starlight Parade", 30);
-        Visitor alice = new Visitor("2201", "Alice Chen", 27);
+        Show show = new Show("302", "Starlight Parade", 30, "Main Street", "Main Stage", 25,
+                "Parade", 24);
+        Visitor alice = new Visitor("2201", "Alice Chen", 27, "Annual Pass", 168);
         // Two visitors with the same name but different ages and tickets, so the second
         // ordering has something to decide.
-        Visitor emmaYoung = new Visitor("2202", "Emma Wilson", 24, "Day Pass");
-        Visitor marcus = new Visitor("2203", "Marcus Lee", 34, "Annual Pass");
-        Visitor emmaOld = new Visitor("2204", "Emma Wilson", 29, "Annual Pass");
-        Visitor priya = new Visitor("2205", "Priya Nair", 19, "Family Pass");
+        Visitor emmaYoung = new Visitor("2202", "Emma Wilson", 24, "Day Pass", 170);
+        Visitor marcus = new Visitor("2203", "Marcus Lee", 34, "Annual Pass", 181);
+        Visitor emmaOld = new Visitor("2204", "Emma Wilson", 29, "Annual Pass", 172);
+        Visitor priya = new Visitor("2205", "Priya Nair", 19, "Family Pass", 160);
 
         printSubSection("A. Recording visits - the same visitor can be served more than once");
         show.recordVisitorInHistory(alice);
@@ -456,10 +484,10 @@ public final class AssignmentTwo {
 
         printSubSection("B. Checking whether a particular visitor appears in the history");
         // The same person, but a different Visitor object: equality is by identifier.
-        Visitor marcusAtTheGate = new Visitor("2203", "Marcus Lee", 34, "Annual Pass");
+        Visitor marcusAtTheGate = new Visitor("2203", "Marcus Lee", 34, "Annual Pass", 181);
         show.hasServedVisitor(marcus);
         show.hasServedVisitor(marcusAtTheGate);
-        Visitor sofia = new Visitor("2206", "Sofia Rossi", 12, "Child Pass");
+        Visitor sofia = new Visitor("2206", "Sofia Rossi", 12, "Child Pass", 140);
         show.hasServedVisitor(sofia);
 
         printSubSection("C. How many visits are recorded");
@@ -490,20 +518,25 @@ public final class AssignmentTwo {
         printPartHeader(5, "OPERATING AN ATTRACTION IN CYCLES",
                 "The cycle is written once in Attraction; Ride and Show supply the rule. Ride refuses an empty line or a closed ride; the show plays to an empty house.");
 
-        Staff rideOperator = new Staff("1101", "David Okafor", 31, "Ride Operator", 6);
-        Staff showOperator = new Staff("1102", "Emily Tran", 45, "Show Manager", 18);
-        Staff inspector = new Staff("1103", "Grace Kim", 39, "Safety Inspector", 11);
+        Staff rideOperator = new Staff("1101", "David Okafor", 31, "Ride Operator", 6, "Rides", 3);
+        Staff showOperator = new Staff("1102", "Emily Tran", 45, "Show Manager", 18,
+                "Entertainment", 4);
+        Staff inspector = new Staff("1103", "Grace Kim", 39, "Safety Inspector", 11, "Safety", 5);
 
-        // A ride serves 2 visitors per dispatch; a show admits up to 5 per performance.
-        Ride ride = new Ride("401", "Thunder Loop", 2, 130, 110);
-        Show show = new Show("402", "Magic Lantern Show", 5, "Main Stage", 20);
+        // A ride serves 2 visitors per dispatch and needs guests at least 130 cm tall; a show
+        // admits up to 5 per performance and has no height restriction.
+        Ride ride = new Ride("401", "Thunder Loop", 2, "Adventure Zone", 130, 110,
+                "Vekoma Rides", 95, 5);
+        Show show = new Show("402", "Magic Lantern Show", 5, "Fantasy Land", "Lantern Theatre",
+                20, "Acrobatics", 12);
 
-        Visitor alice = new Visitor("2301", "Alice Chen", 27);
-        Visitor marcus = new Visitor("2302", "Marcus Lee", 34, "Annual Pass");
-        Visitor priya = new Visitor("2303", "Priya Nair", 19, "Family Pass");
-        Visitor noah = new Visitor("2304", "Noah Williams", 42);
-        Visitor sofia = new Visitor("2305", "Sofia Rossi", 12, "Child Pass");
-        Visitor emma = new Visitor("2306", "Emma Wilson", 29, "Annual Pass");
+        Visitor alice = new Visitor("2301", "Alice Chen", 27, "Annual Pass", 168);
+        Visitor marcus = new Visitor("2302", "Marcus Lee", 34, "Annual Pass", 181);
+        Visitor priya = new Visitor("2303", "Priya Nair", 19, "Family Pass", 160);
+        Visitor noah = new Visitor("2304", "Noah Williams", 42, "Day Pass", 175);
+        // Sofia is 12 years old and 125 cm tall: too short for Thunder Loop's 130 cm limit.
+        Visitor sofia = new Visitor("2305", "Sofia Rossi", 12, "Child Pass", 125);
+        Visitor emma = new Visitor("2306", "Emma Wilson", 29, "Annual Pass", 172);
 
         // ---- Ride setup ----------------------------------------------------------------
         printSubSection("A. Setting up the ride: one operator and three visitors in the line");
@@ -554,8 +587,9 @@ public final class AssignmentTwo {
         printAttractionState(ride);
 
         // ---- Refused: no operator ------------------------------------------------------
-        printSubSection("G. A ride without an operator is refused, even with visitors waiting");
-        Ride unoperatedRide = new Ride("403", "Ghost Train", 3);
+        printSubSection("G. Admission rules: a ride without an operator, and the minimum-height rule");
+        Ride unoperatedRide = new Ride("403", "Ghost Train", 3, "Thrillsville", 120, 80,
+                "Mack Rides", 65, 3);
         unoperatedRide.addVisitorToWaitingLine(alice);
         unoperatedRide.runCycle();
         System.out.println("Assigning an operator and trying again:");
@@ -563,6 +597,16 @@ public final class AssignmentTwo {
         unoperatedRide.runCycle();
         System.out.println();
         printAttractionState(unoperatedRide);
+        System.out.println();
+        System.out.println("The same ride also refuses a guest below its minimum height of "
+                + unoperatedRide.getMinimumHeightCm() + " cm:");
+        Visitor ben = new Visitor("2307", "Ben Carter", 9, "Child Pass", 112);
+        boolean benAdmitted = unoperatedRide.addVisitorToWaitingLine(ben);
+        boolean marcusAdmitted = unoperatedRide.addVisitorToWaitingLine(marcus);
+        System.out.println("Ben Carter (" + ben.getHeightCm() + " cm) admitted? " + benAdmitted
+                + "; Marcus Lee (" + marcus.getHeightCm() + " cm) admitted? " + marcusAdmitted
+                + ".");
+        unoperatedRide.displayWaitingLine();
 
         // ---- Show: empty house ---------------------------------------------------------
         printSubSection("H. A show with an operator performs to an empty house and still counts a cycle");
@@ -576,6 +620,7 @@ public final class AssignmentTwo {
 
         // ---- Show: two visitors --------------------------------------------------------
         printSubSection("I. The next show admits the two visitors who are now waiting");
+        System.out.println("A show has no height rule, so the 125 cm guest is welcome too:");
         show.addVisitorToWaitingLine(sofia);
         show.addVisitorToWaitingLine(emma);
         show.runCycle();
@@ -627,9 +672,12 @@ public final class AssignmentTwo {
 
         // ---- Registration --------------------------------------------------------------
         printSubSection("A. Registering the park's attractions");
-        Ride comet = new Ride("501", "Comet Racer", 3);
-        Show parade = new Show("502", "Sunset Parade", 20, "Main Stage", 25);
-        Ride swing = new Ride("503", "Sky Swing", 2);
+        Ride comet = new Ride("501", "Comet Racer", 3, "Thunder Valley", 125, 100,
+                "Vekoma Rides", 95, 4);
+        Show parade = new Show("502", "Sunset Parade", 20, "Main Street", "Main Stage", 25,
+                "Parade", 24);
+        Ride swing = new Ride("503", "Sky Swing", 2, "Adventure Zone", 120, 70,
+                "Intamin", 85, 4);
         park.registerAttraction(comet);
         park.registerAttraction(parade);
         park.registerAttraction(swing);
@@ -650,10 +698,10 @@ public final class AssignmentTwo {
 
         // ---- Histories -----------------------------------------------------------------
         printSubSection("C. Filling the service histories");
-        Visitor alice = new Visitor("2401", "Alice Chen", 27);
-        Visitor marcus = new Visitor("2402", "Marcus Lee", 34, "Annual Pass");
-        Visitor priya = new Visitor("2403", "Priya Nair", 19, "Family Pass");
-        Visitor noah = new Visitor("2404", "Noah Williams", 42);
+        Visitor alice = new Visitor("2401", "Alice Chen", 27, "Annual Pass", 168);
+        Visitor marcus = new Visitor("2402", "Marcus Lee", 34, "Annual Pass", 181);
+        Visitor priya = new Visitor("2403", "Priya Nair", 19, "Family Pass", 160);
+        Visitor noah = new Visitor("2404", "Noah Williams", 42, "Day Pass", 175);
         // Alice was served twice by the same ride: two seats, one distinct visitor.
         comet.recordVisitorInHistory(alice);
         comet.recordVisitorInHistory(marcus);
@@ -700,21 +748,24 @@ public final class AssignmentTwo {
         // ---- Build the original park ---------------------------------------------------
         printSubSection("A. Building a park with attractions, operators, waiting visitors and histories");
         Park original = new Park();
-        Staff david = new Staff("1201", "David Okafor", 31, "Ride Operator", 6);
-        Staff emily = new Staff("1202", "Emily Tran", 45, "Show Manager", 18);
-        Ride comet = new Ride("601", "Comet Racer", 2, 125, 100);
-        Show parade = new Show("602", "Sunset Parade", 5, "Main Stage", 25);
+        Staff david = new Staff("1201", "David Okafor", 31, "Ride Operator", 6, "Rides", 3);
+        Staff emily = new Staff("1202", "Emily Tran", 45, "Show Manager", 18,
+                "Entertainment", 4);
+        Ride comet = new Ride("601", "Comet Racer", 2, "Thunder Valley", 125, 100,
+                "Vekoma Rides", 95, 4);
+        Show parade = new Show("602", "Sunset Parade", 5, "Main Street", "Main Stage", 25,
+                "Parade", 24);
         original.registerAttraction(comet);
         original.registerAttraction(parade);
         comet.assignOperator(david);
         parade.assignOperator(emily);
 
-        Visitor alice = new Visitor("2601", "Alice Chen", 27);
-        Visitor marcus = new Visitor("2602", "Marcus Lee", 34, "Annual Pass");
-        Visitor priya = new Visitor("2603", "Priya Nair", 19, "Family Pass");
-        Visitor noah = new Visitor("2604", "Noah Williams", 42);
-        Visitor emma = new Visitor("2605", "Emma Wilson", 29, "Annual Pass");
-        Visitor sofia = new Visitor("2606", "Sofia Rossi", 12, "Child Pass");
+        Visitor alice = new Visitor("2601", "Alice Chen", 27, "Annual Pass", 168);
+        Visitor marcus = new Visitor("2602", "Marcus Lee", 34, "Annual Pass", 181);
+        Visitor priya = new Visitor("2603", "Priya Nair", 19, "Family Pass", 160);
+        Visitor noah = new Visitor("2604", "Noah Williams", 42, "Day Pass", 175);
+        Visitor emma = new Visitor("2605", "Emma Wilson", 29, "Annual Pass", 172);
+        Visitor sofia = new Visitor("2606", "Sofia Rossi", 12, "Child Pass", 138);
 
         // The ride runs one real cycle (serving Alice and Marcus) and then Noah joins the
         // line, so the ride has a non-empty history, a waiting visitor and a cycle count.
@@ -806,10 +857,10 @@ public final class AssignmentTwo {
      * attraction.
      *
      * <p>Every attribute that Part 7 has to preserve is compared: the attraction type, the
-     * name and batch size, the type-specific attributes (a ride's minimum height and duration,
-     * a show's stage and duration), the operator including the fields the backup stores, the
-     * number and details of the visitors still waiting, the number and details of the history
-     * entries, and the cycle counter.</p>
+     * name, batch size and park zone, the type-specific attributes (a ride's height, duration,
+     * manufacturer, top speed and thrill level; a show's stage, duration, genre and performer
+     * count), the operator including every stored field, the number and details of the visitors
+     * still waiting, the number and details of the history entries, and the cycle counter.</p>
      *
      * @param originalPark the park that was saved
      * @param restoredPark the park that was loaded back
@@ -834,6 +885,7 @@ public final class AssignmentTwo {
             boolean sameName = originalAttraction.getName().equals(restoredAttraction.getName());
             boolean sameBatch = originalAttraction.getVisitorsPerCycle()
                     == restoredAttraction.getVisitorsPerCycle();
+            boolean sameZone = originalAttraction.getZone().equals(restoredAttraction.getZone());
             boolean sameSpecifics = attractionSpecificsMatch(originalAttraction, restoredAttraction);
             boolean sameOperator = operatorsMatch(originalAttraction, restoredAttraction);
             boolean sameWaiting = visitorsMatch(originalAttraction.getWaitingVisitors(),
@@ -848,11 +900,13 @@ public final class AssignmentTwo {
                     + " (" + restoredAttraction.getLabel() + ")");
             System.out.println("         name / batch    : same name = " + sameName
                     + ", same visitors per cycle = " + sameBatch);
+            System.out.println("         park zone       : " + originalAttraction.getZone()
+                    + " => " + restoredAttraction.getZone() + ", same = " + sameZone);
             System.out.println("         type-specific   : " + describeSpecifics(originalAttraction)
                     + " => " + describeSpecifics(restoredAttraction) + ", same = " + sameSpecifics);
             System.out.println("         operator        : " + describeOperator(originalAttraction)
                     + " => same = " + sameOperator
-                    + " (name, ID, age, job title and years of service)");
+                    + " (name, ID, age, job title, years, department and certification)");
             System.out.println("         waiting line    : " + originalAttraction.getWaitingCount()
                     + " => " + restoredAttraction.getWaitingCount() + " waiting, details match = " + sameWaiting);
             System.out.println("         history         : " + originalAttraction.getServedSeatCount()
@@ -864,8 +918,8 @@ public final class AssignmentTwo {
             System.out.println("         history details : " + describeVisitors(originalAttraction.getServiceHistory()));
             System.out.println("         restored history: " + describeVisitors(restoredAttraction.getServiceHistory()));
 
-            if (!(sameType && sameName && sameBatch && sameSpecifics && sameOperator && sameWaiting
-                    && sameHistory && sameCycles)) {
+            if (!(sameType && sameName && sameBatch && sameZone && sameSpecifics && sameOperator
+                    && sameWaiting && sameHistory && sameCycles)) {
                 allMatch = false;
             }
         }
@@ -890,7 +944,8 @@ public final class AssignmentTwo {
             if (!left.getId().equals(right.getId())
                     || !left.getName().equals(right.getName())
                     || left.getAge() != right.getAge()
-                    || !left.getTicketType().equals(right.getTicketType())) {
+                    || !left.getTicketType().equals(right.getTicketType())
+                    || left.getHeightCm() != right.getHeightCm()) {
                 return false;
             }
         }
@@ -900,10 +955,10 @@ public final class AssignmentTwo {
     /**
      * Compares the type-specific attributes of two attractions of the same kind.
      *
-     * <p>A ride stores a minimum height and a duration, a show stores a stage name and a
-     * duration. Both are written to the backup and restored, so the verification has to check
-     * them as well; comparing only the shared attributes would miss a broken ride or show
-     * record.</p>
+     * <p>A ride stores a height limit, a duration, a manufacturer, a top speed and a thrill
+     * level; a show stores a stage, a duration, a genre and a performer count. All of them are
+     * written to the backup and restored, so the verification checks them too; comparing only
+     * the shared attributes would miss a broken ride or show record.</p>
      *
      * @param original the attraction of the original park
      * @param restored the matching attraction of the restored park
@@ -914,13 +969,18 @@ public final class AssignmentTwo {
             Ride originalRide = (Ride) original;
             Ride restoredRide = (Ride) restored;
             return originalRide.getMinimumHeightCm() == restoredRide.getMinimumHeightCm()
-                    && originalRide.getDurationSeconds() == restoredRide.getDurationSeconds();
+                    && originalRide.getDurationSeconds() == restoredRide.getDurationSeconds()
+                    && originalRide.getManufacturer().equals(restoredRide.getManufacturer())
+                    && originalRide.getTopSpeedKph() == restoredRide.getTopSpeedKph()
+                    && originalRide.getThrillLevel() == restoredRide.getThrillLevel();
         }
         if (original instanceof Show && restored instanceof Show) {
             Show originalShow = (Show) original;
             Show restoredShow = (Show) restored;
             return originalShow.getStageName().equals(restoredShow.getStageName())
-                    && originalShow.getDurationMinutes() == restoredShow.getDurationMinutes();
+                    && originalShow.getDurationMinutes() == restoredShow.getDurationMinutes()
+                    && originalShow.getGenre().equals(restoredShow.getGenre())
+                    && originalShow.getPerformerCount() == restoredShow.getPerformerCount();
         }
         return false;
     }
@@ -934,13 +994,15 @@ public final class AssignmentTwo {
     private static String describeSpecifics(Attraction attraction) {
         if (attraction instanceof Ride) {
             Ride ride = (Ride) attraction;
-            return "minimum height " + ride.getMinimumHeightCm() + " cm, duration "
-                    + ride.getDurationSeconds() + " seconds";
+            return "height " + ride.getMinimumHeightCm() + " cm, " + ride.getDurationSeconds()
+                    + " s, " + ride.getManufacturer() + ", " + ride.getTopSpeedKph() + " km/h, "
+                    + "thrill " + ride.getThrillLevel();
         }
         if (attraction instanceof Show) {
             Show show = (Show) attraction;
-            return "stage \"" + show.getStageName() + "\", duration "
-                    + show.getDurationMinutes() + " minutes";
+            return "stage \"" + show.getStageName() + "\", " + show.getDurationMinutes()
+                    + " min, " + show.getGenre() + ", " + show.getPerformerCount()
+                    + " performer(s)";
         }
         return "unknown attraction kind";
     }
@@ -962,7 +1024,10 @@ public final class AssignmentTwo {
                 && originalOperator.getName().equals(restoredOperator.getName())
                 && originalOperator.getAge() == restoredOperator.getAge()
                 && originalOperator.getJobTitle().equals(restoredOperator.getJobTitle())
-                && originalOperator.getYearsOfService() == restoredOperator.getYearsOfService();
+                && originalOperator.getYearsOfService() == restoredOperator.getYearsOfService()
+                && originalOperator.getDepartment().equals(restoredOperator.getDepartment())
+                && originalOperator.getCertificationLevel()
+                        == restoredOperator.getCertificationLevel();
     }
 
     /**
@@ -1006,6 +1071,7 @@ public final class AssignmentTwo {
     private static void printParkSummary(Park park) {
         for (Attraction attraction : park.getAttractions()) {
             System.out.println("  " + attraction.getLabel());
+            System.out.println("    park zone: " + attraction.getZone());
             System.out.println("    operator : " + describeOperator(attraction));
             System.out.println("    waiting  : " + attraction.getWaitingCount() + " => "
                     + describeVisitors(attraction.getWaitingVisitors()));
@@ -1016,7 +1082,7 @@ public final class AssignmentTwo {
     }
 
     /**
-     * Writes a copy of a backup file with five deliberately broken lines inserted.
+     * Writes a copy of a backup file with six deliberately broken lines inserted.
      *
      * <p>The copy is used to prove that a single malformed line is reported and skipped
      * without losing the rest of the data. Every reader and writer is closed in a
@@ -1032,22 +1098,32 @@ public final class AssignmentTwo {
         try {
             reader = new BufferedReader(new FileReader(sourceFileName));
             writer = new PrintWriter(new FileWriter(targetFileName));
-            int copiedLines = 0;
+            int recordsCopied = 0;
             String line = reader.readLine();
             while (line != null) {
                 writer.println(line);
-                copiedLines++;
-                // After the first three lines of the valid file, insert one line of each
-                // kind of damage the reader is expected to survive.
-                if (copiedLines == 3) {
-                    writer.println("ATTRACTION,RIDE,not-a-number,Broken Ride,2,0,120,90");
+                String trimmedLine = line.trim();
+                if (!trimmedLine.isEmpty() && !trimmedLine.startsWith("#")) {
+                    recordsCopied++;
+                }
+                // After the first real record (an ATTRACTION line) insert one line of each
+                // kind of damage the reader is expected to survive. The attraction exists by
+                // then, so the two QUEUE lines exercise the unknown-attraction and the
+                // minimum-height rules as well.
+                if (recordsCopied == 1) {
+                    writer.println("ATTRACTION,RIDE,not-a-number,Broken Ride,2,0,"
+                            + "Adventure Zone,120,90,Vekoma Rides,72,4");
                     // An invalid numeric value in the middle of a record must not leave a
                     // half-restored attraction behind: the record is validated before the
                     // attraction is registered with the park.
-                    writer.println("ATTRACTION,RIDE,777,Broken Cycle Count,2,not-a-number,120,90");
+                    writer.println("ATTRACTION,RIDE,777,Broken Cycle Count,2,not-a-number,"
+                            + "Adventure Zone,120,90,Vekoma Rides,72,4");
                     writer.println("SPACESHIP,601,this record type does not exist");
-                    writer.println("QUEUE,999,2601,Alice Chen,27,Day Pass");
+                    writer.println("QUEUE,999,2601,Alice Chen,27,Day Pass,168");
                     writer.println("OPERATOR,601");
+                    // A well-formed queue record for a guest below the ride's minimum height:
+                    // the ride's own admission rule refuses it and the line is skipped.
+                    writer.println("QUEUE,601,2601,Alice Chen,27,Day Pass,100");
                 }
                 line = reader.readLine();
             }
@@ -1057,7 +1133,7 @@ public final class AssignmentTwo {
                 return false;
             }
             System.out.println("[storage] Wrote \"" + targetFileName
-                    + "\": a copy of the backup with five deliberately broken lines inserted.");
+                    + "\": a copy of the backup with six deliberately broken lines inserted.");
             return true;
         } catch (IOException error) {
             System.out.println("[storage] Could not create the corrupted test file: " + error.getMessage());
@@ -1118,13 +1194,17 @@ public final class AssignmentTwo {
                 "One Runnable per attraction on its own Thread, join() to wait for all, one park-wide total updated inside synchronized methods.");
 
         Park park = new Park();
-        Staff david = new Staff("1301", "David Okafor", 31, "Ride Operator", 6);
-        Staff emily = new Staff("1302", "Emily Tran", 45, "Show Manager", 18);
-        Staff grace = new Staff("1303", "Grace Kim", 39, "Ride Operator", 11);
+        Staff david = new Staff("1301", "David Okafor", 31, "Ride Operator", 6, "Rides", 3);
+        Staff emily = new Staff("1302", "Emily Tran", 45, "Show Manager", 18,
+                "Entertainment", 4);
+        Staff grace = new Staff("1303", "Grace Kim", 39, "Ride Operator", 11, "Rides", 2);
 
-        Ride comet = new Ride("701", "Comet Racer", 3, 125, 100);
-        Show parade = new Show("702", "Sunset Parade", 5, "Main Stage", 25);
-        Ride swing = new Ride("703", "Sky Swing", 2);
+        Ride comet = new Ride("701", "Comet Racer", 3, "Thunder Valley", 125, 100,
+                "Vekoma Rides", 95, 4);
+        Show parade = new Show("702", "Sunset Parade", 5, "Main Street", "Main Stage", 25,
+                "Parade", 24);
+        Ride swing = new Ride("703", "Sky Swing", 2, "Adventure Zone", 120, 70,
+                "Intamin", 85, 4);
 
         park.registerAttraction(comet);
         park.registerAttraction(parade);
@@ -1213,6 +1293,7 @@ public final class AssignmentTwo {
      */
     private static void printAttractionState(Attraction attraction) {
         System.out.println("  " + attraction.getLabel());
+        System.out.println("    park zone    : " + attraction.getZone());
         System.out.println("    operator     : " + (attraction.hasOperator()
                 ? attraction.getOperator().getName() : "none"));
         System.out.println("    waiting line : " + attraction.getWaitingCount() + " visitor(s)");

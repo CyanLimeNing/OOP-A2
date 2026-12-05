@@ -8,11 +8,15 @@
  * {@link #refusalReason()} refuses cycles even when an operator and visitors are present;
  * completing the inspection reopens it.</p>
  *
- * <p>Compared with a {@link Show}, a ride adds the physical constraints that guests care
- * about: a minimum height for safety and how long one ride lasts.</p>
+ * <p>Compared with a {@link Show}, a ride adds the physical details that matter to guests and
+ * to maintenance: a minimum height for safety, how long one ride lasts, who built it, how
+ * fast it goes and how thrilling it is. The minimum height is not only stored: before a guest
+ * may join the waiting line, {@link #admissionRefusal(Visitor)} compares the guest's height
+ * with the ride's limit and refuses anyone who is too short, exactly as a park measures
+ * guests at the entrance.</p>
  *
  * @author Shuhang Zhang
- * @version 1.0
+ * @version 1.1
  */
 public final class Ride extends Attraction implements Inspectable {
 
@@ -28,11 +32,32 @@ public final class Ride extends Attraction implements Inspectable {
     /** Maximum accepted ride duration, in seconds. */
     public static final int MAX_DURATION_SECONDS = 600;
 
+    /** Smallest accepted top speed, in kilometres per hour. */
+    public static final int MIN_TOP_SPEED_KPH = 0;
+
+    /** Largest accepted top speed, in kilometres per hour. */
+    public static final int MAX_TOP_SPEED_KPH = 300;
+
+    /** Lowest accepted thrill level. */
+    public static final int MIN_THRILL_LEVEL = 1;
+
+    /** Highest accepted thrill level. */
+    public static final int MAX_THRILL_LEVEL = 5;
+
     /** Minimum height used when a caller does not supply one. */
     private static final int DEFAULT_MIN_HEIGHT_CM = 120;
 
     /** Ride duration used when a caller does not supply one. */
     private static final int DEFAULT_DURATION_SECONDS = 90;
+
+    /** Manufacturer used when a caller does not supply one. */
+    private static final String DEFAULT_MANUFACTURER = "Generic Rides Ltd";
+
+    /** Top speed used when a caller does not supply one, in km/h. */
+    private static final int DEFAULT_TOP_SPEED_KPH = 60;
+
+    /** Thrill level used when a caller does not supply one. */
+    private static final int DEFAULT_THRILL_LEVEL = 3;
 
     /** Minimum height of a visitor, in centimetres. */
     private final int minimumHeightCm;
@@ -40,11 +65,21 @@ public final class Ride extends Attraction implements Inspectable {
     /** How long one ride lasts, in seconds. */
     private final int durationSeconds;
 
+    /** Company that built the ride, for maintenance and safety records. */
+    private final String manufacturer;
+
+    /** Top speed of the ride in kilometres per hour. */
+    private final int topSpeedKph;
+
+    /** Thrill level from 1 (gentle) to {@link #MAX_THRILL_LEVEL} (extreme). */
+    private final int thrillLevel;
+
     /** The inspection lifecycle state of this ride: closed flag and latest result. */
     private final InspectionState inspectionState = new InspectionState();
 
     /**
-     * Convenience constructor for a ride with the default height requirement and duration.
+     * Convenience constructor for a ride with default height, duration, manufacturer, top
+     * speed and thrill level.
      *
      * @param id               numeric-only identifier, must not be null or blank
      * @param name             name of the ride, must not be null or blank
@@ -56,7 +91,9 @@ public final class Ride extends Attraction implements Inspectable {
     }
 
     /**
-     * Full constructor.
+     * Convenience constructor for a ride whose physical details are not important: the
+     * default manufacturer, top speed and thrill level are used, and the ride stands in the
+     * default park zone.
      *
      * @param id               numeric-only identifier, must not be null or blank
      * @param name             name of the ride, must not be null or blank
@@ -67,11 +104,37 @@ public final class Ride extends Attraction implements Inspectable {
      */
     public Ride(String id, String name, int visitorsPerCycle, int minimumHeightCm,
             int durationSeconds) {
-        super(id, name, visitorsPerCycle);
+        this(id, name, visitorsPerCycle, DEFAULT_ZONE, minimumHeightCm, durationSeconds,
+                DEFAULT_MANUFACTURER, DEFAULT_TOP_SPEED_KPH, DEFAULT_THRILL_LEVEL);
+    }
+
+    /**
+     * Full constructor.
+     *
+     * @param id                numeric-only identifier, must not be null or blank
+     * @param name              name of the ride, must not be null or blank
+     * @param visitorsPerCycle  visitors dispatched in one cycle
+     * @param zone              the themed park zone the ride stands in, must not be blank
+     * @param minimumHeightCm   minimum visitor height in centimetres
+     * @param durationSeconds   duration of one ride in seconds
+     * @param manufacturer      company that built the ride, must not be blank
+     * @param topSpeedKph       top speed in kilometres per hour
+     * @param thrillLevel       thrill level from {@link #MIN_THRILL_LEVEL} to
+     *                          {@link #MAX_THRILL_LEVEL}
+     * @throws IllegalArgumentException when an argument is invalid
+     */
+    public Ride(String id, String name, int visitorsPerCycle, String zone, int minimumHeightCm,
+            int durationSeconds, String manufacturer, int topSpeedKph, int thrillLevel) {
+        super(id, name, visitorsPerCycle, zone);
         this.minimumHeightCm = ParkValidation.requireRange(minimumHeightCm,
                 MIN_HEIGHT_MIN_CM, MIN_HEIGHT_MAX_CM, "Minimum height (cm)");
         this.durationSeconds = ParkValidation.requireRange(durationSeconds,
                 MIN_DURATION_SECONDS, MAX_DURATION_SECONDS, "Ride duration (seconds)");
+        this.manufacturer = ParkValidation.requireText(manufacturer, "Ride manufacturer");
+        this.topSpeedKph = ParkValidation.requireRange(topSpeedKph, MIN_TOP_SPEED_KPH,
+                MAX_TOP_SPEED_KPH, "Top speed (km/h)");
+        this.thrillLevel = ParkValidation.requireRange(thrillLevel, MIN_THRILL_LEVEL,
+                MAX_THRILL_LEVEL, "Thrill level");
     }
 
     /**
@@ -93,6 +156,33 @@ public final class Ride extends Attraction implements Inspectable {
     }
 
     /**
+     * Returns the company that built this ride.
+     *
+     * @return the manufacturer name
+     */
+    public String getManufacturer() {
+        return manufacturer;
+    }
+
+    /**
+     * Returns the top speed of this ride.
+     *
+     * @return the top speed in kilometres per hour
+     */
+    public int getTopSpeedKph() {
+        return topSpeedKph;
+    }
+
+    /**
+     * Returns the thrill level of this ride.
+     *
+     * @return the thrill level, from 1 (gentle) to 5 (extreme)
+     */
+    public int getThrillLevel() {
+        return thrillLevel;
+    }
+
+    /**
      * Returns the type name used in logs and printed reports.
      *
      * @return the constant {@code "Ride"}
@@ -105,12 +195,15 @@ public final class Ride extends Attraction implements Inspectable {
     /**
      * Returns the ride-specific detail lines shown by {@link #toString()}.
      *
-     * @return the height limit, the duration and the inspection state
+     * @return the physical details and the inspection state
      */
     @Override
     protected String getAttractionSpecificDetails() {
         String details = detailLine("Minimum height", minimumHeightCm + " cm");
         details = details + detailLine("Ride duration", durationSeconds + " seconds");
+        details = details + detailLine("Manufacturer", manufacturer);
+        details = details + detailLine("Top speed", topSpeedKph + " km/h");
+        details = details + detailLine("Thrill level", thrillLevel + " of " + MAX_THRILL_LEVEL);
         details = details + detailLine("Inspection state",
                 isClosedForInspection() ? "CLOSED for inspection" : "open");
         details = details + detailLine("Last inspection", getLastInspectionResult() == null
@@ -137,6 +230,25 @@ public final class Ride extends Attraction implements Inspectable {
         }
         if (getWaitingCount() == 0) {
             return "no visitors are waiting in the line.";
+        }
+        return null;
+    }
+
+    /**
+     * Refuses a visitor whose height is below the ride's minimum height.
+     *
+     * <p>This is the realistic "measured at the entrance" rule: a guest who cannot ride is
+     * told why and is never added to the waiting line, so the queue only ever contains guests
+     * the ride can actually serve.</p>
+     *
+     * @param visitor the visitor who wants to join the line, must not be null
+     * @return {@code null} when the visitor is tall enough, otherwise the refusal reason
+     */
+    @Override
+    protected String admissionRefusal(Visitor visitor) {
+        if (visitor.getHeightCm() < minimumHeightCm) {
+            return "the visitor is " + visitor.getHeightCm() + " cm tall, below this ride's "
+                    + "minimum height of " + minimumHeightCm + " cm.";
         }
         return null;
     }

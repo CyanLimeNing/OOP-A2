@@ -7,8 +7,8 @@ import java.util.List;
  *
  * <p>Staff are the people who operate the park's attractions and who carry out safety
  * inspections. Compared with a generic {@link ParkPerson}, a staff member also records the
- * job they do and how many years they have worked in the park, plus the inspection records
- * they have produced.</p>
+ * job they do, how many years they have worked in the park, which department they belong to
+ * and their safety certification level, plus the inspection records they have produced.</p>
  *
  * <p><strong>Inspection capability.</strong> The interesting behaviour of this class is
  * {@link #performInspection(Inspectable)}. It accepts the {@link Inspectable} interface,
@@ -25,7 +25,7 @@ import java.util.List;
  * returns an unmodifiable view, so callers can read the history but cannot corrupt it.</p>
  *
  * @author Shuhang Zhang
- * @version 1.0
+ * @version 1.1
  */
 public final class Staff extends ParkPerson {
 
@@ -38,14 +38,36 @@ public final class Staff extends ParkPerson {
     /** Largest accepted number of years of service. */
     public static final int MAX_YEARS_OF_SERVICE = 50;
 
+    /** Smallest accepted safety certification level. */
+    public static final int MIN_CERTIFICATION_LEVEL = 1;
+
+    /** Largest accepted safety certification level. */
+    public static final int MAX_CERTIFICATION_LEVEL = 5;
+
     /** Job title used when a caller does not supply one. */
     private static final String DEFAULT_JOB_TITLE = "Park Attendant";
+
+    /** Department used when a caller does not supply one. */
+    private static final String DEFAULT_DEPARTMENT = "Operations";
+
+    /** Certification level used when a caller does not supply one. */
+    private static final int DEFAULT_CERTIFICATION_LEVEL = 1;
 
     /** Job title of this staff member, for example {@code "Ride Operator"}. */
     private final String jobTitle;
 
     /** Number of years this staff member has worked in the park. */
     private final int yearsOfService;
+
+    /** Department this staff member belongs to, for example {@code "Rides"} or {@code "Safety"}. */
+    private final String department;
+
+    /**
+     * Safety certification level of this staff member, from 1 (basic) to 5 (senior
+     * inspector). The level is recorded so the park can tell how qualified a person is; the
+     * demonstration prints it with every staff member.
+     */
+    private final int certificationLevel;
 
     /**
      * Every inspection this staff member has carried out, oldest first. Can only be
@@ -64,11 +86,13 @@ public final class Staff extends ParkPerson {
      * @throws IllegalArgumentException when an argument is invalid
      */
     public Staff(String id, String name, int age) {
-        this(id, name, age, DEFAULT_JOB_TITLE, 0);
+        this(id, name, age, DEFAULT_JOB_TITLE, 0, DEFAULT_DEPARTMENT,
+                DEFAULT_CERTIFICATION_LEVEL);
     }
 
     /**
-     * Full constructor.
+     * Convenience constructor for a staff member whose department and certification are not
+     * important: the object gets the default department and basic certification.
      *
      * @param id             numeric-only identifier, must not be null or blank
      * @param name           full name, must not be null or blank
@@ -79,6 +103,27 @@ public final class Staff extends ParkPerson {
      * @throws IllegalArgumentException when an argument is invalid
      */
     public Staff(String id, String name, int age, String jobTitle, int yearsOfService) {
+        this(id, name, age, jobTitle, yearsOfService, DEFAULT_DEPARTMENT,
+                DEFAULT_CERTIFICATION_LEVEL);
+    }
+
+    /**
+     * Full constructor.
+     *
+     * @param id                numeric-only identifier, must not be null or blank
+     * @param name              full name, must not be null or blank
+     * @param age               age in years, at least {@link #MIN_STAFF_AGE}
+     * @param jobTitle          job title, must not be null or blank
+     * @param yearsOfService    years worked in the park, between
+     *                          {@link #MIN_YEARS_OF_SERVICE} and {@link #MAX_YEARS_OF_SERVICE}
+     * @param department        department the staff member belongs to, must not be blank
+     * @param certificationLevel safety certification level, between
+     *                          {@link #MIN_CERTIFICATION_LEVEL} and
+     *                          {@link #MAX_CERTIFICATION_LEVEL}
+     * @throws IllegalArgumentException when an argument is invalid
+     */
+    public Staff(String id, String name, int age, String jobTitle, int yearsOfService,
+            String department, int certificationLevel) {
         super(id, name, age);
         // The base class accepts any plausible person age; staff have to be old enough to
         // work, so this role tightens the rule before the object is finished.
@@ -86,6 +131,9 @@ public final class Staff extends ParkPerson {
         this.jobTitle = ParkValidation.requireText(jobTitle, "Job title");
         this.yearsOfService = ParkValidation.requireRange(yearsOfService,
                 MIN_YEARS_OF_SERVICE, MAX_YEARS_OF_SERVICE, "Years of service");
+        this.department = ParkValidation.requireText(department, "Department");
+        this.certificationLevel = ParkValidation.requireRange(certificationLevel,
+                MIN_CERTIFICATION_LEVEL, MAX_CERTIFICATION_LEVEL, "Certification level");
     }
 
     /**
@@ -104,6 +152,24 @@ public final class Staff extends ParkPerson {
      */
     public int getYearsOfService() {
         return yearsOfService;
+    }
+
+    /**
+     * Returns the department this staff member belongs to.
+     *
+     * @return the department, for example {@code "Rides"}
+     */
+    public String getDepartment() {
+        return department;
+    }
+
+    /**
+     * Returns the safety certification level of this staff member.
+     *
+     * @return the certification level, from 1 (basic) to 5 (senior inspector)
+     */
+    public int getCertificationLevel() {
+        return certificationLevel;
     }
 
     /**
@@ -213,11 +279,14 @@ public final class Staff extends ParkPerson {
     /**
      * Returns the staff-specific detail lines shown by {@link ParkPerson#toString()}.
      *
-     * @return the job title, years of service and number of inspections
+     * @return the job title, department, certification, years of service and inspections done
      */
     @Override
     protected String getRoleSpecificDetails() {
         String details = detailLine("Job title", jobTitle);
+        details = details + detailLine("Department", department);
+        details = details + detailLine("Certification", "level " + certificationLevel + " of "
+                + MAX_CERTIFICATION_LEVEL);
         details = details + detailLine("Years of service", Integer.valueOf(yearsOfService));
         details = details + detailLine("Inspections done",
                 Integer.valueOf(inspectionsCarriedOut.size()));

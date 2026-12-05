@@ -9,10 +9,12 @@
  * same method.</p>
  *
  * <p>Like a ride, a toilet is closed while an inspection is in progress and reopened when
- * the inspection finishes. Its status report says which state it is in.</p>
+ * the inspection finishes. Besides its location and size, it records whether it is accessible
+ * and whether it has baby-changing facilities, because guests and the park's accessibility
+ * report care about those two facts.</p>
  *
  * @author Shuhang Zhang
- * @version 1.0
+ * @version 1.1
  */
 public final class Toilet implements Inspectable {
 
@@ -34,6 +36,12 @@ public final class Toilet implements Inspectable {
     /** Number of cubicles this toilet has. */
     private final int cubicles;
 
+    /** Whether this toilet has an accessible cubicle. */
+    private final boolean accessible;
+
+    /** Whether this toilet has baby-changing facilities. */
+    private final boolean babyChanging;
+
     /** The inspection lifecycle state of this toilet: closed flag and latest result. */
     private final InspectionState inspectionState = new InspectionState();
 
@@ -45,11 +53,11 @@ public final class Toilet implements Inspectable {
      * @throws IllegalArgumentException when an argument is invalid
      */
     public Toilet(String id, String location) {
-        this(id, location, DEFAULT_CUBICLES);
+        this(id, location, DEFAULT_CUBICLES, true, false);
     }
 
     /**
-     * Full constructor.
+     * Convenience constructor for an accessible toilet without baby-changing facilities.
      *
      * @param id       numeric-only identifier, must not be null or blank
      * @param location where the toilet is, must not be null or blank
@@ -57,10 +65,27 @@ public final class Toilet implements Inspectable {
      * @throws IllegalArgumentException when an argument is invalid
      */
     public Toilet(String id, String location, int cubicles) {
+        this(id, location, cubicles, true, false);
+    }
+
+    /**
+     * Full constructor.
+     *
+     * @param id           numeric-only identifier, must not be null or blank
+     * @param location     where the toilet is, must not be null or blank
+     * @param cubicles     number of cubicles
+     * @param accessible   whether the toilet has an accessible cubicle
+     * @param babyChanging whether the toilet has baby-changing facilities
+     * @throws IllegalArgumentException when an argument is invalid
+     */
+    public Toilet(String id, String location, int cubicles, boolean accessible,
+            boolean babyChanging) {
         this.id = ParkValidation.requireNumericId(id, "Toilet ID");
         this.location = ParkValidation.requireText(location, "Toilet location");
         this.cubicles = ParkValidation.requireRange(cubicles, MIN_CUBICLES, MAX_CUBICLES,
                 "Cubicles");
+        this.accessible = accessible;
+        this.babyChanging = babyChanging;
     }
 
     /**
@@ -88,6 +113,24 @@ public final class Toilet implements Inspectable {
      */
     public int getCubicles() {
         return cubicles;
+    }
+
+    /**
+     * Tells whether this toilet has an accessible cubicle.
+     *
+     * @return {@code true} when an accessible cubicle is available
+     */
+    public boolean isAccessible() {
+        return accessible;
+    }
+
+    /**
+     * Tells whether this toilet has baby-changing facilities.
+     *
+     * @return {@code true} when baby-changing facilities are available
+     */
+    public boolean isBabyChanging() {
+        return babyChanging;
     }
 
     /**
@@ -161,6 +204,10 @@ public final class Toilet implements Inspectable {
         String description = "[Toilet] " + location + " (ID " + id + ")"
                 + System.lineSeparator();
         description = description + ParkText.detailLine("Cubicles", Integer.valueOf(cubicles));
+        description = description + ParkText.detailLine("Accessible",
+                accessible ? "yes" : "no");
+        description = description + ParkText.detailLine("Baby changing",
+                babyChanging ? "yes" : "no");
         description = description + ParkText.detailLine("Inspection state",
                 isClosedForInspection() ? "CLOSED for inspection" : "open");
         description = description + ParkText.detailLine("Last inspection",

@@ -151,8 +151,8 @@ public final class Park {
         System.out.println("[park] Seats served per attraction (a repeat visit counts as another seat):");
         int totalSeats = 0;
         for (Attraction attraction : attractions.values()) {
-            System.out.println("        " + attraction.getLabel() + ": "
-                    + attraction.getServedSeatCount() + " seat(s)");
+            System.out.println("        [" + attraction.getZone() + "] " + attraction.getLabel()
+                    + ": " + attraction.getServedSeatCount() + " seat(s)");
             totalSeats = totalSeats + attraction.getServedSeatCount();
         }
         System.out.println("[park] Total seats served across the park: " + totalSeats + ".");

@@ -35,17 +35,18 @@ import java.util.Map;
  * a waiting visitor or a history visit to an attraction it has already rebuilt:</p>
  *
  * <pre>
- * ATTRACTION,RIDE,101,Rainbow Chaser,4,2,120,90
- * ATTRACTION,SHOW,201,Stage Show,10,1,Main Stage,20
- * OPERATOR,101,9001,Alice Chen,34,Ride Operator,6
- * QUEUE,101,2001,Ben Carter,22,Day Pass
- * HISTORY,101,2001,Ben Carter,22,Day Pass
+ * ATTRACTION,RIDE,101,Rainbow Chaser,4,2,Adventure Zone,120,90,Vekoma Rides,72,4
+ * ATTRACTION,SHOW,201,Starlight Parade,30,1,Main Street,Main Stage,25,Parade,24
+ * OPERATOR,101,9001,David Okafor,31,Ride Operator,6,Rides,3
+ * QUEUE,101,2001,Alice Chen,27,Annual Pass,168
+ * HISTORY,101,2001,Alice Chen,27,Annual Pass,168
  * </pre>
  *
- * <p>An {@code ATTRACTION} line holds the kind ({@code RIDE} or {@code SHOW}), then the shared
- * data (identifier, name, visitors per cycle, cycles completed) and then two kind-specific
- * values: a ride stores its minimum height in centimetres and its duration in seconds, a show
- * stores its stage name and its duration in minutes.</p>
+ * <p>An {@code ATTRACTION} line holds the kind ({@code RIDE} or {@code SHOW}), the shared data
+ * (identifier, name, visitors per cycle, cycles completed, park zone) and then the
+ * kind-specific values. A ride stores its minimum height in centimetres, its duration in
+ * seconds, its manufacturer, its top speed in km/h and its thrill level; a show stores its
+ * stage name, its duration in minutes, its genre and its performer count.</p>
  *
  * <p><strong>Limitation: a comma or a line break inside a text value is not supported.</strong>
  * Fields are split on commas and records on line breaks, so a comma or a line break inside an
@@ -82,7 +83,7 @@ import java.util.Map;
  * static methods, so it is never instantiated.</p>
  *
  * @author Shuhang Zhang
- * @version 1.0
+ * @version 1.1
  */
 public final class ParkStorage {
 
@@ -114,22 +115,30 @@ public final class ParkStorage {
     private static final String KIND_SHOW = "SHOW";
 
     /**
-     * Number of fields in an attraction record: record type, kind, identifier, name, visitors
-     * per cycle, cycles completed and two kind-specific values.
+     * Number of fields in a ride record: record type, kind, identifier, name, visitors per
+     * cycle, cycles completed, park zone, minimum height, duration, manufacturer, top speed and
+     * thrill level.
      */
-    private static final int ATTRACTION_FIELD_COUNT = 8;
+    private static final int RIDE_ATTRACTION_FIELD_COUNT = 12;
+
+    /**
+     * Number of fields in a show record: record type, kind, identifier, name, visitors per
+     * cycle, cycles completed, park zone, stage name, duration, genre and performer count.
+     */
+    private static final int SHOW_ATTRACTION_FIELD_COUNT = 11;
 
     /**
      * Number of fields in an operator record: record type, attraction identifier, staff
-     * identifier, staff name, age, job title and years of service.
+     * identifier, staff name, age, job title, years of service, department and certification
+     * level.
      */
-    private static final int OPERATOR_FIELD_COUNT = 7;
+    private static final int OPERATOR_FIELD_COUNT = 9;
 
     /**
      * Number of fields in a waiting-line or service-history record: record type, attraction
-     * identifier, visitor identifier, visitor name, age and ticket type.
+     * identifier, visitor identifier, visitor name, age, ticket type and height.
      */
-    private static final int VISITOR_RECORD_FIELD_COUNT = 6;
+    private static final int VISITOR_RECORD_FIELD_COUNT = 7;
 
     /**
      * Private constructor: a utility class must never be instantiated.
@@ -314,8 +323,21 @@ public final class ParkStorage {
                     try {
                         String recordType = fields[0].trim();
                         if (RECORD_ATTRACTION.equals(recordType)) {
-                            requireFieldCount(fields, ATTRACTION_FIELD_COUNT,
-                                    "an " + RECORD_ATTRACTION + " record");
+                            if (fields.length < 2) {
+                                throw new IllegalArgumentException("an " + RECORD_ATTRACTION
+                                        + " record needs at least 2 fields but had "
+                                        + fields.length);
+                            }
+                            String kind = fields[1].trim();
+                            if (!KIND_RIDE.equals(kind) && !KIND_SHOW.equals(kind)) {
+                                throw new IllegalArgumentException("unknown attraction kind \""
+                                        + kind + "\" (expected " + KIND_RIDE + " or "
+                                        + KIND_SHOW + ")");
+                            }
+                            requireFieldCount(fields, KIND_RIDE.equals(kind)
+                                    ? RIDE_ATTRACTION_FIELD_COUNT
+                                    : SHOW_ATTRACTION_FIELD_COUNT,
+                                    "a " + kind + " attraction record");
                             // Every value of the record is parsed and validated before the
                             // attraction is registered, so a record that turns out to be invalid
                             // is skipped cleanly instead of leaving a half-restored attraction in
@@ -346,7 +368,9 @@ public final class ParkStorage {
                             Staff operator = new Staff(fields[2].trim(), fields[3].trim(),
                                     parseNumberField(fields[4], "operator age"),
                                     fields[5].trim(),
-                                    parseNumberField(fields[6], "years of service"));
+                                    parseNumberField(fields[6], "years of service"),
+                                    fields[7].trim(),
+                                    parseNumberField(fields[8], "certification level"));
                             attraction.assignOperator(operator);
                             operatorsRestored++;
                         } else if (RECORD_QUEUE.equals(recordType)) {
@@ -356,7 +380,15 @@ public final class ParkStorage {
                                     fields[1], RECORD_QUEUE);
                             // Records are written front of the line first and adding always
                             // appends to the tail, so the waiting order is rebuilt exactly.
-                            attraction.addVisitorToWaitingLine(createVisitor(fields));
+                            Visitor waitingVisitor = createVisitor(fields);
+                            if (!attraction.addVisitorToWaitingLine(waitingVisitor)) {
+                                // The attraction's own eligibility rule (for example a ride's
+                                // minimum height) refuses this visitor, so the record is reported
+                                // and skipped instead of being counted as restored.
+                                throw new IllegalArgumentException("visitor ID "
+                                        + waitingVisitor.getId() + " is not eligible for "
+                                        + attraction.getLabel());
+                            }
                             queuedVisitorsRestored++;
                         } else if (RECORD_HISTORY.equals(recordType)) {
                             requireFieldCount(fields, VISITOR_RECORD_FIELD_COUNT,
@@ -442,25 +474,27 @@ public final class ParkStorage {
                 + ", then " + RECORD_OPERATOR + ", then " + RECORD_QUEUE + ", then "
                 + RECORD_HISTORY + ".");
         writer.println(COMMENT_PREFIX + " " + RECORD_ATTRACTION + ",<" + KIND_RIDE + "|"
-                + KIND_SHOW + ">,<id>,<name>,<visitorsPerCycle>,<cyclesCompleted>,"
-                + "<extra1>,<extra2>");
-        writer.println(COMMENT_PREFIX + "   " + KIND_RIDE + ": extra1 = minimum height (cm), "
-                + "extra2 = duration (seconds)");
-        writer.println(COMMENT_PREFIX + "   " + KIND_SHOW + ": extra1 = stage name, "
-                + "extra2 = duration (minutes)");
+                + KIND_SHOW + ">,<id>,<name>,<visitorsPerCycle>,<cyclesCompleted>,<zone>,"
+                + "<kindSpecificFields>");
+        writer.println(COMMENT_PREFIX + "   " + KIND_RIDE
+                + ": minimum height (cm), duration (seconds), manufacturer, top speed (km/h), "
+                + "thrill level");
+        writer.println(COMMENT_PREFIX + "   " + KIND_SHOW
+                + ": stage name, duration (minutes), genre, performer count");
         writer.println(COMMENT_PREFIX + " " + RECORD_OPERATOR
-                + ",<attractionId>,<staffId>,<staffName>,<age>,<jobTitle>,<yearsOfService>");
+                + ",<attractionId>,<staffId>,<staffName>,<age>,<jobTitle>,<yearsOfService>,"
+                + "<department>,<certificationLevel>");
         writer.println(COMMENT_PREFIX + " " + RECORD_QUEUE
-                + ",<attractionId>,<visitorId>,<visitorName>,<age>,<ticketType>");
+                + ",<attractionId>,<visitorId>,<visitorName>,<age>,<ticketType>,<heightCm>");
         writer.println(COMMENT_PREFIX + " " + RECORD_HISTORY
-                + ",<attractionId>,<visitorId>,<visitorName>,<age>,<ticketType>");
+                + ",<attractionId>,<visitorId>,<visitorName>,<age>,<ticketType>,<heightCm>");
     }
 
     /**
      * Writes the attraction record of one attraction, or reports that its kind is unknown.
      *
      * <p>The kind-specific values are read from the concrete class, so a ride stores its
-     * physical constraints and a show stores its stage and performance length.</p>
+     * physical details and a show stores its stage, production details and cast size.</p>
      *
      * @param writer     the writer of the backup file, must not be null
      * @param attraction the attraction to save, must not be null
@@ -468,21 +502,24 @@ public final class ParkStorage {
      */
     private static boolean writeAttractionRecord(PrintWriter writer, Attraction attraction) {
         // The middle of the record is the same for both kinds - identifier, name, visitors per
-        // cycle and cycles completed - so it is built once and only the two kind-specific
+        // cycle, cycles completed and park zone - so it is built once and only the kind-specific
         // values at the end differ.
         String sharedFields = attraction.getId() + SEPARATOR + attraction.getName() + SEPARATOR
                 + attraction.getVisitorsPerCycle() + SEPARATOR
-                + attraction.getCyclesCompleted() + SEPARATOR;
+                + attraction.getCyclesCompleted() + SEPARATOR + attraction.getZone() + SEPARATOR;
         if (attraction instanceof Ride) {
             Ride ride = (Ride) attraction;
             writer.println(RECORD_ATTRACTION + SEPARATOR + KIND_RIDE + SEPARATOR + sharedFields
-                    + ride.getMinimumHeightCm() + SEPARATOR + ride.getDurationSeconds());
+                    + ride.getMinimumHeightCm() + SEPARATOR + ride.getDurationSeconds() + SEPARATOR
+                    + ride.getManufacturer() + SEPARATOR + ride.getTopSpeedKph() + SEPARATOR
+                    + ride.getThrillLevel());
             return true;
         }
         if (attraction instanceof Show) {
             Show show = (Show) attraction;
             writer.println(RECORD_ATTRACTION + SEPARATOR + KIND_SHOW + SEPARATOR + sharedFields
-                    + show.getStageName() + SEPARATOR + show.getDurationMinutes());
+                    + show.getStageName() + SEPARATOR + show.getDurationMinutes() + SEPARATOR
+                    + show.getGenre() + SEPARATOR + show.getPerformerCount());
             return true;
         }
         // Defensive: Attraction is abstract and both subclasses are final, so this can only
@@ -509,7 +546,8 @@ public final class ParkStorage {
         writer.println(RECORD_OPERATOR + SEPARATOR + attraction.getId() + SEPARATOR
                 + operator.getId() + SEPARATOR + operator.getName() + SEPARATOR
                 + operator.getAge() + SEPARATOR + operator.getJobTitle() + SEPARATOR
-                + operator.getYearsOfService());
+                + operator.getYearsOfService() + SEPARATOR + operator.getDepartment() + SEPARATOR
+                + operator.getCertificationLevel());
         return true;
     }
 
@@ -565,19 +603,19 @@ public final class ParkStorage {
             Visitor visitor) {
         return recordType + SEPARATOR + attractionId + SEPARATOR + visitor.getId() + SEPARATOR
                 + visitor.getName() + SEPARATOR + visitor.getAge() + SEPARATOR
-                + visitor.getTicketType();
+                + visitor.getTicketType() + SEPARATOR + visitor.getHeightCm();
     }
 
     /**
      * Rebuilds an attraction from the fields of an attraction record.
      *
-     * <p>The two kind-specific fields are interpreted according to the kind: a ride reads a
-     * minimum height and a duration in seconds, a show reads a stage name and a duration in
-     * minutes. Every value is validated by the constructor of the concrete class, so an
-     * impossible value (for example a negative height) makes this method throw and the line is
-     * reported and skipped.</p>
+     * <p>The kind-specific fields are interpreted according to the kind: a ride reads its
+     * minimum height, duration, manufacturer, top speed and thrill level, while a show reads
+     * its stage name, duration, genre and performer count. Every value is validated by the
+     * constructor of the concrete class, so an impossible value (for example a negative height)
+     * makes this method throw and the line is reported and skipped.</p>
      *
-     * @param fields the fields of the record, already checked to number eight
+     * @param fields the fields of the record, already checked for the kind-specific count
      * @return the rebuilt attraction, not yet registered with the park
      * @throws IllegalArgumentException when the kind is unknown or a value is invalid
      */
@@ -586,15 +624,23 @@ public final class ParkStorage {
         String id = fields[2].trim();
         String name = fields[3].trim();
         int visitorsPerCycle = parseNumberField(fields[4], "visitors per cycle");
+        String zone = fields[6].trim();
         if (KIND_RIDE.equals(kind)) {
-            int minimumHeightCm = parseNumberField(fields[6], "minimum height in cm");
-            int durationSeconds = parseNumberField(fields[7], "ride duration in seconds");
-            return new Ride(id, name, visitorsPerCycle, minimumHeightCm, durationSeconds);
+            int minimumHeightCm = parseNumberField(fields[7], "minimum height in cm");
+            int durationSeconds = parseNumberField(fields[8], "ride duration in seconds");
+            String manufacturer = fields[9].trim();
+            int topSpeedKph = parseNumberField(fields[10], "top speed in km/h");
+            int thrillLevel = parseNumberField(fields[11], "thrill level");
+            return new Ride(id, name, visitorsPerCycle, zone, minimumHeightCm, durationSeconds,
+                    manufacturer, topSpeedKph, thrillLevel);
         }
         if (KIND_SHOW.equals(kind)) {
-            String stageName = fields[6].trim();
-            int durationMinutes = parseNumberField(fields[7], "show duration in minutes");
-            return new Show(id, name, visitorsPerCycle, stageName, durationMinutes);
+            String stageName = fields[7].trim();
+            int durationMinutes = parseNumberField(fields[8], "show duration in minutes");
+            String genre = fields[9].trim();
+            int performerCount = parseNumberField(fields[10], "performer count");
+            return new Show(id, name, visitorsPerCycle, zone, stageName, durationMinutes, genre,
+                    performerCount);
         }
         throw new IllegalArgumentException("unknown attraction kind \"" + kind + "\" (expected "
                 + KIND_RIDE + " or " + KIND_SHOW + ")");
@@ -603,7 +649,7 @@ public final class ParkStorage {
     /**
      * Rebuilds a visitor from the fields of a queue or history record.
      *
-     * @param fields the fields of the record, already checked to number six
+     * @param fields the fields of the record, already checked to number seven
      * @return the rebuilt visitor
      * @throws IllegalArgumentException when a value is invalid
      */
@@ -612,7 +658,8 @@ public final class ParkStorage {
         String name = fields[3].trim();
         int age = parseNumberField(fields[4], "visitor age");
         String ticketType = fields[5].trim();
-        return new Visitor(id, name, age, ticketType);
+        int heightCm = parseNumberField(fields[6], "visitor height in cm");
+        return new Visitor(id, name, age, ticketType, heightCm);
     }
 
     /**
@@ -676,8 +723,20 @@ public final class ParkStorage {
             if (problem != null) {
                 return problem;
             }
+            if (attraction instanceof Ride) {
+                problem = describeUnsafeText(((Ride) attraction).getManufacturer(),
+                        "ride manufacturer");
+                if (problem != null) {
+                    return problem;
+                }
+            }
             if (attraction instanceof Show) {
-                problem = describeUnsafeText(((Show) attraction).getStageName(), "stage name");
+                Show show = (Show) attraction;
+                problem = describeUnsafeText(show.getStageName(), "stage name");
+                if (problem != null) {
+                    return problem;
+                }
+                problem = describeUnsafeText(show.getGenre(), "show genre");
                 if (problem != null) {
                     return problem;
                 }
@@ -689,6 +748,10 @@ public final class ParkStorage {
                     return problem;
                 }
                 problem = describeUnsafeText(operator.getJobTitle(), "operator job title");
+                if (problem != null) {
+                    return problem;
+                }
+                problem = describeUnsafeText(operator.getDepartment(), "operator department");
                 if (problem != null) {
                     return problem;
                 }

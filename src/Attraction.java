@@ -40,7 +40,7 @@ import java.util.Queue;
  * share is synchronized in {@link Park} instead.</p>
  *
  * @author Shuhang Zhang
- * @version 1.0
+ * @version 1.1
  */
 public abstract class Attraction {
 
@@ -50,11 +50,17 @@ public abstract class Attraction {
     /** Largest accepted number of visitors served per cycle. */
     public static final int MAX_VISITORS_PER_CYCLE = 500;
 
+    /** Park zone used when a caller does not supply one. */
+    public static final String DEFAULT_ZONE = "Main Park";
+
     /** Numeric-only identifier of the attraction. */
     private final String id;
 
     /** Name of the attraction. */
     private final String name;
+
+    /** The themed zone of the park this attraction stands in, for example "Adventure Zone". */
+    private final String zone;
 
     /** Number of visitors this attraction takes from the line in one cycle. */
     private final int visitorsPerCycle;
@@ -80,7 +86,7 @@ public abstract class Attraction {
     private int cyclesCompleted;
 
     /**
-     * Creates an attraction.
+     * Convenience constructor for an attraction in the default park zone.
      *
      * @param id               numeric-only identifier, must not be null or blank
      * @param name             name of the attraction, must not be null or blank
@@ -90,10 +96,26 @@ public abstract class Attraction {
      * @throws IllegalArgumentException when an argument is invalid
      */
     protected Attraction(String id, String name, int visitorsPerCycle) {
+        this(id, name, visitorsPerCycle, DEFAULT_ZONE);
+    }
+
+    /**
+     * Full constructor.
+     *
+     * @param id               numeric-only identifier, must not be null or blank
+     * @param name             name of the attraction, must not be null or blank
+     * @param visitorsPerCycle number of visitors served in one cycle, between
+     *                         {@link #MIN_VISITORS_PER_CYCLE} and
+     *                         {@link #MAX_VISITORS_PER_CYCLE}
+     * @param zone             the themed park zone the attraction stands in, must not be blank
+     * @throws IllegalArgumentException when an argument is invalid
+     */
+    protected Attraction(String id, String name, int visitorsPerCycle, String zone) {
         this.id = ParkValidation.requireNumericId(id, "Attraction ID");
         this.name = ParkValidation.requireText(name, "Attraction name");
         this.visitorsPerCycle = ParkValidation.requireRange(visitorsPerCycle,
                 MIN_VISITORS_PER_CYCLE, MAX_VISITORS_PER_CYCLE, "Visitors per cycle");
+        this.zone = ParkValidation.requireText(zone, "Park zone");
     }
 
     /**
@@ -112,6 +134,15 @@ public abstract class Attraction {
      */
     public final String getName() {
         return name;
+    }
+
+    /**
+     * Returns the themed zone of the park this attraction stands in.
+     *
+     * @return the zone, for example {@code "Adventure Zone"}
+     */
+    public final String getZone() {
+        return zone;
     }
 
     /**
@@ -207,17 +238,47 @@ public abstract class Attraction {
      * who has been served before may join again, because a guest may ride several times
      * during the day.</p>
      *
+     * <p>Before the visitor is added, {@link #admissionRefusal(Visitor)} is asked whether the
+     * attraction will admit them. The default answer is always {@code null} (admitted), but a
+     * subclass can apply a real-world eligibility rule; a ride, for example, refuses guests
+     * below its minimum height. A refusal is logged and the visitor is not added.</p>
+     *
      * @param visitor the visitor joining the line, must not be null
+     * @return {@code true} when the visitor was added, {@code false} when the attraction
+     *         refused admission
      * @throws IllegalArgumentException when the visitor is null
      */
-    public final void addVisitorToWaitingLine(Visitor visitor) {
+    public final boolean addVisitorToWaitingLine(Visitor visitor) {
         if (visitor == null) {
             throw new IllegalArgumentException("Cannot add a null visitor to the waiting line.");
+        }
+        String refusal = admissionRefusal(visitor);
+        if (refusal != null) {
+            System.out.println("[queue] " + visitor.getName() + " (ID " + visitor.getId()
+                    + ") cannot join the line for " + getLabel() + ": " + refusal);
+            return false;
         }
         waitingLine.offer(visitor);
         System.out.println("[queue] " + visitor.getName() + " (ID " + visitor.getId()
                 + ") joined the line for " + getLabel() + "; now waiting: " + waitingLine.size()
                 + " (position " + waitingLine.size() + ").");
+        return true;
+    }
+
+    /**
+     * Tells whether this attraction will admit a visitor to its waiting line.
+     *
+     * <p>The default is to admit everybody: a show, for instance, has no physical restriction
+     * beyond its operator. A concrete attraction overrides this hook to apply a real-world
+     * rule; a ride refuses a guest who is shorter than its minimum height, which mirrors
+     * measuring guests at the entrance and turning them away before they queue.</p>
+     *
+     * @param visitor the visitor to check, must not be null
+     * @return {@code null} when the visitor may join the line, otherwise a readable reason for
+     *         the refusal
+     */
+    protected String admissionRefusal(Visitor visitor) {
+        return null;
     }
 
     /**
@@ -256,7 +317,8 @@ public abstract class Attraction {
         int position = 1;
         for (Visitor visitor : waitingLine) {
             System.out.println("        " + position + ". " + visitor.getName() + " (ID "
-                    + visitor.getId() + ", age " + visitor.getAge() + ")");
+                    + visitor.getId() + ", age " + visitor.getAge() + ", "
+                    + visitor.getHeightCm() + " cm)");
             position++;
         }
     }
@@ -507,6 +569,7 @@ public abstract class Attraction {
     public final String toString() {
         String description = "[" + getAttractionType() + "] " + name + " (ID " + id + ")"
                 + System.lineSeparator();
+        description = description + detailLine("Park zone", zone);
         description = description + detailLine("Visitors per cycle",
                 Integer.valueOf(visitorsPerCycle));
         description = description + detailLine("Operator", operator == null
@@ -554,7 +617,7 @@ public abstract class Attraction {
         for (Visitor visitor : visitors) {
             System.out.println("        " + position + ". " + visitor.getName() + " (ID "
                     + visitor.getId() + ", age " + visitor.getAge() + ", ticket "
-                    + visitor.getTicketType() + ")");
+                    + visitor.getTicketType() + ", " + visitor.getHeightCm() + " cm)");
             position++;
         }
     }

@@ -72,6 +72,7 @@ method logs what it did. `AssignmentTwo` is only the scripted simulation that dr
   Park (final) --1..*--> Attraction                       Map<String, Attraction>
                                                         (LinkedHashMap)
      + totalVisitorsServed : int, updated in synchronized methods
+     + reports: seats per attraction / per zone, busiest, waiting estimates
 
   ParkStorage (final, static) --> RestoreReport (final, immutable)
   AttractionRunTask (final, implements Runnable) --> Park, Attraction
@@ -283,6 +284,14 @@ reason ("no operator is assigned", "the ride is closed while an inspection is un
 visitors are waiting in the line"). The caller can therefore carry on, exactly as Parts 3 and 7
 require for failures.
 
+**Decision: the wait estimate belongs to the attraction, not to a report.**
+A guest needs one number before joining a line, so `Attraction.getEstimatedWaitMinutes()` is
+computed from live state: the waiting line is split into batches of `visitorsPerCycle` and each
+batch needs one service cycle. Only the length of that cycle differs by kind, so each subclass
+supplies it through `getServiceLengthMinutes()`: a ride rounds its duration in seconds up to
+minutes, a show uses its performance length. Every queue display shows the same figure, and the
+Part 6 report simply aggregates it, so there is no second copy that could drift out of date.
+
 ### Part 6 - Managing the park
 
 **Decision: `Map<String, Attraction>` backed by `LinkedHashMap`.**
@@ -304,6 +313,16 @@ require for failures.
   uniqueness tool for this question.
 * The difference is the lesson of the part: an ordered list for "every seat" and a unique set
   for "every person".
+
+**Decision: operational reports are computed from the live model, never stored twice.**
+`reportSeatsByZone()` walks the attractions once and accumulates one total per zone in a
+`LinkedHashMap`; `reportBusiestAttraction()` uses `Collections.max` with an anonymous
+`Comparator` (seats first, identifier as a deterministic tie-break); `reportWaitTimes()`
+aggregates the waiting count and the estimated wait of every attraction. Because the reports are
+derived on demand, they cannot become inconsistent with the queues and histories they describe;
+the cost is a short walk over the park per report, which is irrelevant at park size. The zone
+report is also the practical use of the zone field added in this iteration: the same data now
+answers "which area of the park is busiest?" as well as appearing in each printed attraction.
 
 ### Part 7 - Backing up and restoring
 
@@ -440,6 +459,8 @@ used: they are outside the concepts covered by the unit. The same correctness is
 | Distinct visitors (Part 6) | `Set<Visitor>` + `HashSet` | uniqueness through `Visitor.equals`/`hashCode` by id | `List` counts a visitor once per visit |
 | Staff inspection records (Part 2) | `List<InspectionResult>` + `ArrayList` | ordered growing log of what the staff member did | a fixed array would cap the log |
 | Attraction storage helper (Part 7) | `Map<String, Attraction>` + `LinkedHashMap` | attach records to attractions by id while loading | a nested loop would be O(n^2) and less clear |
+| Zone seat totals (Part 6) | `Map<String, Integer>` + `LinkedHashMap` | one running total per themed zone, in first-seen zone order | walking the attractions once per zone is O(n²); a plain `HashMap` would make the report order random |
+| Busiest attraction (Part 6) | `Collections.max` + anonymous `Comparator<Attraction>` | the standard maximum search; the comparator orders by seats then id | a hand-written loop works but would not reuse the collection library the unit covers |
 
 The three collection "shapes" the brief asks about are therefore all present and all justified:
 ordered lists keep everything that happened, a queue keeps arrival order, a map gives keyed

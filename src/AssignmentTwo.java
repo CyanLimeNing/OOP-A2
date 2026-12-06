@@ -697,7 +697,7 @@ public final class AssignmentTwo {
         park.findAttractionById("999");
 
         // ---- Histories -----------------------------------------------------------------
-        printSubSection("C. Filling the service histories");
+        printSubSection("C. Filling the service histories and waiting lines");
         Visitor alice = new Visitor("2401", "Alice Chen", 27, "Annual Pass", 168);
         Visitor marcus = new Visitor("2402", "Marcus Lee", 34, "Annual Pass", 181);
         Visitor priya = new Visitor("2403", "Priya Nair", 19, "Family Pass", 160);
@@ -711,8 +711,12 @@ public final class AssignmentTwo {
         parade.recordVisitorInHistory(priya);
         swing.recordVisitorInHistory(marcus);
         swing.recordVisitorInHistory(noah);
-        // A visitor who is only waiting does not count as served yet.
+        // A visitor who is only waiting does not count as served yet. The park's operational
+        // reports below use these waiting lines to estimate how long guests will wait.
         comet.addVisitorToWaitingLine(priya);
+        parade.addVisitorToWaitingLine(alice);
+        parade.addVisitorToWaitingLine(noah);
+        swing.addVisitorToWaitingLine(marcus);
 
         // ---- Seat counts ---------------------------------------------------------------
         printSubSection("D. Seats served per attraction (a repeat visit is another seat)");
@@ -724,12 +728,26 @@ public final class AssignmentTwo {
         System.out.println("The park served " + park.getTotalSeatsServed()
                 + " seat(s) but admitted " + distinctVisitors + " distinct visitor(s).");
 
+        // ---- Zone seats ----------------------------------------------------------------
+        printSubSection("F. Seats served per park zone (a Map groups the attractions by area)");
+        park.reportSeatsByZone();
+
+        // ---- Busiest attraction --------------------------------------------------------
+        printSubSection("G. The busiest attraction (Collections.max with a Comparator)");
+        park.reportBusiestAttraction();
+
+        // ---- Waiting lines and wait estimates -----------------------------------------
+        printSubSection("H. Waiting lines and estimated waits (whole minutes)");
+        park.reportWaitTimes();
+
         // ---- Why each collection -------------------------------------------------------
-        printSubSection("F. Why each collection was chosen");
+        printSubSection("I. Why each collection was chosen");
         System.out.println("History   : List (ArrayList)    - ordered, grows without a limit, duplicates allowed (Part 4).");
         System.out.println("Park map  : Map (LinkedHashMap) - one-step lookup by ID, registration order kept for readable reports.");
         System.out.println("Waiting   : Queue (LinkedList)  - first in, first out with no capacity limit (Part 3).");
         System.out.println("Distinct  : Set (HashSet)       - uniqueness through Visitor.equals()/hashCode(), which compare the ID.");
+        System.out.println("Zone total: Map (LinkedHashMap) - one running total per zone, in first-seen zone order.");
+        System.out.println("Busiest   : Collections.max + Comparator - the same maximum search over any attraction collection.");
     }
 
     // ======================================================================
@@ -1297,6 +1315,8 @@ public final class AssignmentTwo {
         System.out.println("    operator     : " + (attraction.hasOperator()
                 ? attraction.getOperator().getName() : "none"));
         System.out.println("    waiting line : " + attraction.getWaitingCount() + " visitor(s)");
+        System.out.println("    est. wait    : " + attraction.getEstimatedWaitMinutes()
+                + " minute(s)");
         System.out.println("    served seats : " + attraction.getServedSeatCount() + " visit(s)");
         System.out.println("    cycles run   : " + attraction.getCyclesCompleted());
     }

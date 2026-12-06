@@ -183,6 +183,19 @@ public final class Ride extends Attraction implements Inspectable {
     }
 
     /**
+     * Returns the length of one ride cycle in whole minutes.
+     *
+     * <p>A ride's dispatch length is stored in seconds, so it is rounded up to a whole minute
+     * for the wait estimate: a 95-second ride blocks the line for 2 minutes.</p>
+     *
+     * @return the service length in minutes, at least one
+     */
+    @Override
+    protected int getServiceLengthMinutes() {
+        return (durationSeconds + 59) / 60;
+    }
+
+    /**
      * Returns the type name used in logs and printed reports.
      *
      * @return the constant {@code "Ride"}

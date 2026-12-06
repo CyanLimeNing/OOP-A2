@@ -156,6 +156,19 @@ public final class Show extends Attraction {
     }
 
     /**
+     * Returns the length of one show cycle in whole minutes.
+     *
+     * <p>A show's cycle is exactly its performance length, so the waiting line is blocked for
+     * that many minutes per performance.</p>
+     *
+     * @return the service length in minutes
+     */
+    @Override
+    protected int getServiceLengthMinutes() {
+        return durationMinutes;
+    }
+
+    /**
      * Returns the type name used in logs and printed reports.
      *
      * @return the constant {@code "Show"}

@@ -40,7 +40,7 @@ import java.util.Queue;
  * share is synchronized in {@link Park} instead.</p>
  *
  * @author Shuhang Zhang
- * @version 1.1
+ * @version 1.2
  */
 public abstract class Attraction {
 
@@ -305,22 +305,25 @@ public abstract class Attraction {
     }
 
     /**
-     * Prints every waiting visitor in the order in which they joined the line (Part 3).
+     * Prints every waiting visitor in the order in which they joined the line (Part 3),
+     * followed by the estimated wait for a guest joining the back of the line.
      */
     public final void displayWaitingLine() {
         System.out.println("[queue] Waiting line for " + getLabel() + " - " + waitingLine.size()
                 + " visitor(s), first to last:");
         if (waitingLine.isEmpty()) {
             System.out.println("        (no visitors are waiting)");
-            return;
+        } else {
+            int position = 1;
+            for (Visitor visitor : waitingLine) {
+                System.out.println("        " + position + ". " + visitor.getName() + " (ID "
+                        + visitor.getId() + ", age " + visitor.getAge() + ", "
+                        + visitor.getHeightCm() + " cm)");
+                position++;
+            }
         }
-        int position = 1;
-        for (Visitor visitor : waitingLine) {
-            System.out.println("        " + position + ". " + visitor.getName() + " (ID "
-                    + visitor.getId() + ", age " + visitor.getAge() + ", "
-                    + visitor.getHeightCm() + " cm)");
-            position++;
-        }
+        System.out.println("[queue] Estimated wait for a guest joining now: "
+                + getEstimatedWaitMinutes() + " minute(s).");
     }
 
     /**
@@ -462,6 +465,27 @@ public abstract class Attraction {
     }
 
     /**
+     * Estimates how long a guest joining the back of the line would wait, in whole minutes.
+     *
+     * <p>The estimate is the kind of figure a park information board shows: the waiting line
+     * is split into batches of {@link #getVisitorsPerCycle()} visitors, every batch needs one
+     * service cycle, and a cycle takes {@link #getServiceLengthMinutes()} minutes. It is an
+     * estimate because it assumes the attraction keeps running normally (with an operator, not
+     * closed for inspection) and because a real park would also allow for loading and cleaning
+     * time.</p>
+     *
+     * @return the estimated wait in whole minutes, zero when nobody is waiting
+     */
+    public final int getEstimatedWaitMinutes() {
+        if (waitingLine.isEmpty()) {
+            return 0;
+        }
+        // Ceiling division: a partly filled batch still needs one whole cycle.
+        int batches = (waitingLine.size() + visitorsPerCycle - 1) / visitorsPerCycle;
+        return batches * getServiceLengthMinutes();
+    }
+
+    /**
      * Returns the number of "seats" this attraction has served.
      *
      * <p>This is the size of the service history: a visitor who was served twice counts
@@ -532,6 +556,16 @@ public abstract class Attraction {
         this.cyclesCompleted = cycles;
         System.out.println("[restore] Cycle count of " + getLabel() + " restored to " + cycles + ".");
     }
+
+    /**
+     * Returns how many whole minutes one service cycle of this attraction takes.
+     *
+     * <p>A ride's cycle lasts its ride duration; a show's cycle lasts its performance. The
+     * value is used to estimate how long a queuing guest will wait.</p>
+     *
+     * @return the length of one service cycle in whole minutes, at least one
+     */
+    protected abstract int getServiceLengthMinutes();
 
     /**
      * Returns the type name of this attraction, for example {@code "Ride"}.

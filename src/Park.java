@@ -1,4 +1,6 @@
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,7 +34,7 @@ import java.util.Set;
  * and the final total always correct.</p>
  *
  * @author Shuhang Zhang
- * @version 1.0
+ * @version 1.1
  */
 public final class Park {
 
@@ -156,6 +158,101 @@ public final class Park {
             totalSeats = totalSeats + attraction.getServedSeatCount();
         }
         System.out.println("[park] Total seats served across the park: " + totalSeats + ".");
+    }
+
+    /**
+     * Reports how many seats each themed park zone has served (Part 6).
+     *
+     * <p>The zone names are collected into a {@link LinkedHashMap}, so the report follows the
+     * order in which the zones first appear in the park, and each attraction's seat count is
+     * added to its zone's total. This is the kind of summary a park manager reads to see which
+     * area is carrying the day.</p>
+     */
+    public void reportSeatsByZone() {
+        Map<String, Integer> seatsByZone = new LinkedHashMap<String, Integer>();
+        for (Attraction attraction : attractions.values()) {
+            Integer current = seatsByZone.get(attraction.getZone());
+            int seats = attraction.getServedSeatCount();
+            seatsByZone.put(attraction.getZone(),
+                    Integer.valueOf(current == null ? seats : current.intValue() + seats));
+        }
+        System.out.println("[park] Seats served per park zone (a repeat visit counts as another "
+                + "seat):");
+        if (seatsByZone.isEmpty()) {
+            System.out.println("        (no attractions are registered)");
+        }
+        for (Map.Entry<String, Integer> entry : seatsByZone.entrySet()) {
+            System.out.println("        " + entry.getKey() + ": " + entry.getValue() + " seat(s)");
+        }
+        System.out.println("[park] Total seats across all zones: " + getTotalSeatsServed() + ".");
+    }
+
+    /**
+     * Reports the attraction that has served the most seats (Part 6).
+     *
+     * <p>{@link Collections#max} with an anonymous {@link Comparator} picks the busiest
+     * attraction; the comparator breaks a tie by identifier, so the reported winner is
+     * deterministic even when two attractions have served the same number of seats.</p>
+     */
+    public void reportBusiestAttraction() {
+        if (attractions.isEmpty()) {
+            System.out.println("[park] No attraction is registered yet, so there is no busiest "
+                    + "attraction.");
+            return;
+        }
+        Attraction busiest = Collections.max(attractions.values(),
+                new Comparator<Attraction>() {
+                    /**
+                     * Compares two attractions by seats served, with the identifier as a
+                     * deterministic tie-breaker.
+                     *
+                     * @param first  the first attraction to compare
+                     * @param second the second attraction to compare
+                     * @return a negative number when the first has served fewer seats, zero when
+                     *         they are equal, a positive number otherwise
+                     */
+                    @Override
+                    public int compare(Attraction first, Attraction second) {
+                        int bySeats = first.getServedSeatCount() - second.getServedSeatCount();
+                        if (bySeats != 0) {
+                            return bySeats;
+                        }
+                        // Equal seats: the identifier decides so the result is repeatable.
+                        return first.getId().compareTo(second.getId());
+                    }
+                });
+        System.out.println("[park] Busiest attraction: " + busiest.getLabel() + " with "
+                + busiest.getServedSeatCount() + " seat(s) served.");
+    }
+
+    /**
+     * Reports every waiting line and its estimated wait in whole minutes (Part 6).
+     *
+     * <p>The estimate comes from {@link Attraction#getEstimatedWaitMinutes()}, which divides
+     * the line into batches and multiplies by the attraction's service length. The report also
+     * gives the total number of waiting guests and the average estimate across the lines that
+     * actually have guests in them, which is the figure a duty manager would glance at.</p>
+     */
+    public void reportWaitTimes() {
+        System.out.println("[park] Waiting lines and estimated waits (whole minutes):");
+        int totalWaiting = 0;
+        int totalEstimate = 0;
+        int busyLines = 0;
+        for (Attraction attraction : attractions.values()) {
+            int waiting = attraction.getWaitingCount();
+            int estimate = attraction.getEstimatedWaitMinutes();
+            totalWaiting = totalWaiting + waiting;
+            System.out.println("        " + attraction.getLabel() + ": " + waiting
+                    + " waiting, about " + estimate + " minute(s)");
+            if (waiting > 0) {
+                totalEstimate = totalEstimate + estimate;
+                busyLines++;
+            }
+        }
+        int averageEstimate = busyLines == 0 ? 0 : totalEstimate / busyLines;
+        System.out.println("[park] Total waiting visitors: " + totalWaiting
+                + "; average estimated wait across busy lines: " + averageEstimate
+                + " minute(s).");
     }
 
     /**
